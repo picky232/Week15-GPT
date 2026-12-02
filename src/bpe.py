@@ -11,6 +11,7 @@ train은 이 두 함수로 "가장 자주 붙어 나오는 pair를 새 token으�
 """
 import json
 from pathlib import Path
+from collections import Counter
 
 PAD_TOKEN, UNK_TOKEN, BOS_TOKEN, EOS_TOKEN = "<pad>", "<unk>", "<bos>", "<eos>"
 SPECIAL_TOKENS = [PAD_TOKEN, UNK_TOKEN, BOS_TOKEN, EOS_TOKEN]
