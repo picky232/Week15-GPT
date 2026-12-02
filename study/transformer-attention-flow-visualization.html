@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transformer와 attention 흐름</title>
+<script>
+  // 저장된 테마를 그리기 전에 적용 (깜빡임 방지)
+  try { const t = localStorage.getItem('sv-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  /* ===== 토큰 (style-guide.md 2·3장) — 페이지마다 바꾸지 않는다 ===== */
+  :root{
+    color-scheme: dark;
+    --bg:#0f1115; --surface:#171a21; --surface-2:#1f232c; --border:#2c313c;
+    --text:#e8eaef; --text-2:#aab1be; --text-3:#8a92a1;
+    --accent:#8b9bff; --on-accent:#0b0d12;
+    --role-a:#38bdf8; --role-b:#34d399; --data:#fbbf24; --warn:#f87171;
+    --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  :root[data-theme="light"]{
+    color-scheme: light;
+    --bg:#f6f7f9; --surface:#ffffff; --surface-2:#f0f2f5; --border:#dde1e7;
+    --text:#1a1d23; --text-2:#4b5260; --text-3:#5c6370;
+    --accent:#4338ca; --on-accent:#ffffff;
+    --role-a:#075985; --role-b:#065f46; --data:#854d0e; --warn:#b91c1c;
+  }
+
+  /* ===== 기본 ===== */
+  *,*::before,*::after{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:400 15px/1.65 var(--font);
+    word-break:keep-all; overflow-wrap:anywhere;
+    transition:background .2s,color .2s;
+  }
+  a{color:var(--accent);}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 16px;}
+  section{margin:56px 0;}
+  h1,h2,h3{line-height:1.3;margin:0;}
+  h1{font-size:32px;letter-spacing:-.01em;margin:8px 0 12px;}
+  h2{font-size:24px;margin-bottom:8px;}
+  h3{font-size:17px;margin-bottom:8px;}
+  p{margin:0 0 12px;}
+  .kicker{font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--accent);}
+  .lead{font-size:17px;color:var(--text-2);max-width:68ch;}
+  .sec-desc{color:var(--text-2);max-width:68ch;margin-bottom:20px;}
+  .muted{color:var(--text-3);}
+  .small{font-size:13px;}
+  b,strong{font-weight:700;}
+
+  /* ===== 상단 바 + 테마 토글 ===== */
+  .topbar{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);}
+  .topbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;}
+  .topbar-title{font-size:13px;font-weight:700;color:var(--text-2);min-width:0;}
+
+  /* ===== 레이아웃 ===== */
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
+  .grid>*,.row>*{min-width:0;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;min-width:0;}
+  .card>:last-child{margin-bottom:0;}
+
+  /* ===== 칩 · 콜아웃 ===== */
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;line-height:1.5;padding:2px 10px;border-radius:999px;white-space:nowrap;color:var(--text-2);background:var(--surface-2);border:1px solid var(--border);}
+  .chip.a{color:var(--role-a);background:color-mix(in srgb,var(--role-a) 14%,transparent);border-color:color-mix(in srgb,var(--role-a) 35%,transparent);}
+  .chip.b{color:var(--role-b);background:color-mix(in srgb,var(--role-b) 14%,transparent);border-color:color-mix(in srgb,var(--role-b) 35%,transparent);}
+  .chip.data{color:var(--data);background:color-mix(in srgb,var(--data) 14%,transparent);border-color:color-mix(in srgb,var(--data) 35%,transparent);}
+  .chip.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent);border-color:color-mix(in srgb,var(--warn) 35%,transparent);}
+  .callout{border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:8px;padding:14px 16px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));}
+  .callout.warn{border-left-color:var(--warn);background:color-mix(in srgb,var(--warn) 8%,var(--surface));}
+
+  /* ===== 코드 · 표 ===== */
+  code{font-family:var(--mono);font-size:.9em;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:1px 6px;}
+  pre.code{margin:0;padding:12px 0;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;font:13px/1.7 var(--mono);}
+  pre.code .ln{display:block;padding:0 16px 0 28px;text-indent:-12px;white-space:pre-wrap;border-left:3px solid transparent;}
+  pre.code .ln.hl{background:color-mix(in srgb,var(--data) 16%,transparent);border-left-color:var(--data);}
+  pre.code .cm{color:var(--text-3);}
+  .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:8px;}
+  table{border-collapse:collapse;width:100%;font-size:15px;}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top;}
+  th{font-size:13px;color:var(--text-3);background:var(--surface-2);}
+  tr:last-child td{border-bottom:0;}
+
+  /* ===== 버튼 · 진행 바 ===== */
+  button{font:inherit;font-size:14px;font-weight:600;line-height:1.4;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px 14px;cursor:pointer;transition:border-color .2s,background .2s;}
+  button:hover:not(:disabled){border-color:var(--text-3);}
+  button:disabled{opacity:.4;cursor:not-allowed;}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);}
+  button.ghost{background:transparent;}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .progress{height:4px;background:var(--surface-2);border-radius:999px;overflow:hidden;}
+  .progress>i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s;}
+
+  /* ===== 단계형 설명 ===== */
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .step-count{font-size:13px;color:var(--text-3);font-variant-numeric:tabular-nums;margin-left:auto;}
+  .phases{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0;}
+  .phases button{font-size:13px;padding:4px 12px;border-radius:999px;}
+  .phases button.on{border-color:var(--accent);color:var(--accent);}
+  .explain{display:grid;grid-template-columns:72px 1fr;gap:8px 12px;margin:16px 0;}
+  .explain dt{font-size:13px;font-weight:700;color:var(--text-3);padding-top:2px;}
+  .explain dd{margin:0;}
+  .explain dt.ifnot{color:var(--warn);}
+  @media (max-width:520px){ .explain{grid-template-columns:1fr;gap:2px;} .explain dd{margin-bottom:10px;} }
+  .changed{animation:flash .8s ease;}
+  @keyframes flash{0%{box-shadow:0 0 0 3px var(--data);}100%{box-shadow:0 0 0 0 transparent;}}
+
+  /* ===== 확인 질문 ===== */
+  details.quiz{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;}
+  details.quiz+details.quiz{margin-top:8px;}
+  details.quiz summary{cursor:pointer;font-weight:600;}
+  details.quiz[open] summary{margin-bottom:8px;}
+  .summary-list{margin:0;padding-left:20px;}
+  .summary-list li+li{margin-top:6px;}
+  footer{border-top:1px solid var(--border);padding:24px 0 48px;color:var(--text-3);font-size:13px;}
+
+  @media (prefers-reduced-motion: reduce){ *{animation:none !important;transition:none !important;} }
+
+  /* ===== 페이지 전용 ===== */
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+  .flow .node{padding:8px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-weight:600;}
+  .flow .arr{color:var(--text-3);}
+  .terms{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+  .terms button.on{border-color:var(--accent);color:var(--accent);}
+  .term-detail{margin-top:16px;}
+  .term-detail .kv{display:grid;grid-template-columns:96px 1fr;gap:8px 12px;}
+  .term-detail .kv dt{font-size:13px;font-weight:700;color:var(--text-3);padding-top:2px;}
+  .term-detail .kv dd{margin:0;}
+  .term-detail .kv dt.ifnot{color:var(--warn);}
+  @media (max-width:520px){ .term-detail .kv{grid-template-columns:1fr;gap:2px;} .term-detail .kv dd{margin-bottom:10px;} }
+
+  /* 단계 무대 */
+  .stage{display:grid;gap:16px;}
+  .mini{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:13px;}
+  .mini span.n{padding:2px 10px;border-radius:999px;border:1px solid var(--border);color:var(--text-3);background:var(--surface-2);white-space:nowrap;}
+  .mini span.n.on{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);}
+  .mini span.a{color:var(--text-3);}
+  .panel-title{font-size:13px;font-weight:700;color:var(--text-3);margin-bottom:12px;}
+  .toks{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;}
+  .tok{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:76px;}
+  .tok .t{font-size:17px;font-weight:700;padding:4px 12px;border-radius:8px;border:2px solid currentColor;background:color-mix(in srgb,currentColor 12%,transparent);white-space:nowrap;}
+  .tok .t.ghost{border-style:dashed;}
+  .tok .id{font:13px var(--mono);color:var(--text-2);}
+  .vcol{display:flex;flex-direction:column;align-items:center;font:13px/1.6 var(--mono);padding:4px 10px;border-left:2px solid var(--text-3);border-right:2px solid var(--text-3);border-radius:6px;}
+  .vcol.moved{border-color:var(--accent);color:var(--accent);}
+  .tok .cap{font-size:13px;color:var(--text-3);}
+  .blank{display:inline-block;min-width:64px;border-bottom:2px solid var(--data);text-align:center;}
+
+  .space{position:relative;height:360px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;}
+  .space svg{position:absolute;inset:0;width:100%;height:100%;}
+  .space .lbl{position:absolute;font-size:13px;font-weight:700;white-space:nowrap;pointer-events:none;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--surface-2) 80%,transparent);}
+  .space .lbl.dim{font-weight:400;color:var(--text-3);}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:13px;color:var(--text-2);}
+  .legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px;background:currentColor;}
+  .legend i.dash{background:none;border-top:2px dashed currentColor;height:0;}
+
+  .qkv{font:13px var(--mono);}
+  .agrid{display:grid;grid-template-columns:minmax(72px,auto) repeat(3,minmax(0,1fr));gap:6px;max-width:520px;}
+  .agrid .h{font-size:13px;font-weight:700;text-align:center;padding:4px;}
+  .agrid .rh{font-size:13px;font-weight:700;display:flex;align-items:center;}
+  .agrid .c{min-height:64px;border-radius:8px;border:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:13px var(--mono);}
+  .agrid .c.mask{border:1px dashed var(--warn);color:var(--warn);background:color-mix(in srgb,var(--warn) 8%,var(--surface));}
+  .agrid .c.row-on{border-color:var(--data);}
+  .agrid .dot{border-radius:50%;background:var(--accent);}
+  .mix{font:13px/1.8 var(--mono);margin-top:12px;}
+
+  .stack-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;align-items:center;}
+  .stack{height:280px;perspective:900px;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .stack-inner{position:relative;width:130px;height:130px;transform-style:preserve-3d;transform:rotateX(58deg) rotateZ(-40deg);}
+  .layer{position:absolute;inset:0;border:2px solid var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent) 16%,transparent);transform:translateZ(calc(var(--i) * 56px));}
+  .layer.base{border-color:var(--text-3);background:color-mix(in srgb,var(--text-3) 12%,transparent);}
+  .cube{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:4px;background:var(--data);animation:rise 2.4s ease-in-out infinite;}
+  @keyframes rise{0%{transform:translateZ(0)}100%{transform:translateZ(var(--top))}}
+  .stack-side ol{margin:0;padding-left:20px;}
+  .stack-side li+li{margin-top:6px;}
+
+  .bars{display:grid;gap:8px;max-width:560px;}
+  .bar{display:grid;grid-template-columns:72px 1fr 56px;gap:8px;align-items:center;font-size:13px;}
+  .bar .w{font-weight:700;white-space:nowrap;}
+  .bar .track{height:14px;border-radius:999px;background:var(--surface-2);overflow:hidden;}
+  .bar .track i{display:block;height:100%;background:var(--text-3);border-radius:999px;}
+  .bar.top .track i{background:var(--data);}
+  .bar .p{font:13px var(--mono);text-align:right;}
+  .ids{font:15px var(--mono);}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <span class="topbar-title">StudyVisualization · LLM · Transformer</span>
+    <button id="themeBtn" class="ghost" type="button"></button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section>
+    <div class="kicker">LLM · 교재 1장 + 3Blue1Brown DL5·DL6</div>
+    <h1>Transformer와 attention: 문장 하나가 모델을 지나가는 과정</h1>
+    <p class="lead">"이 영화 정말" 다음에 올 조각 하나를 고르는 동안, 글이 숫자로 바뀌고, 숫자끼리 서로 참고하고, 다시 글 조각으로 돌아오는 과정을 단계별로 본다. 먼저 넓게(단어 뜻과 연결) 보고, 그다음 안으로(실제 숫자) 들어간다.</p>
+  </section>
+
+  <section>
+    <h2>왜 필요할까</h2>
+    <p class="sec-desc">LLM이 하는 일은 하나다. <b>지금까지의 글을 보고 다음 조각 하나를 맞힌다.</b> 그런데 컴퓨터는 글자를 계산하지 못하고 숫자만 계산한다. 그리고 "정말" 다음에 올 말은 앞에 "영화"가 있었는지에 따라 달라진다. 그래서 아래 순서가 필요하다.</p>
+    <div class="card">
+      <div class="flow">
+        <span class="node">글</span><span class="arr">→</span>
+        <span class="node">조각 + 번호</span><span class="arr">→</span>
+        <span class="node">숫자 목록</span><span class="arr">→</span>
+        <span class="node">서로 참고해서 고치기 × 여러 번</span><span class="arr">→</span>
+        <span class="node">다음 조각 점수</span><span class="arr">→</span>
+        <span class="node">하나 골라 붙이기</span><span class="arr">↺</span>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>교재 1장에서 꼭 가져갈 것 3가지</h3>
+      <ol class="summary-list">
+        <li><b>LLM = 다음 조각 맞히기를 아주 많이 연습한 모델.</b> 문법이나 사실을 따로 가르치지 않아도, 다음 말을 잘 맞히려다 보니 그것들이 숫자 안에 쌓인다.</li>
+        <li><b>만드는 순서는 두 단계다.</b> 사전 학습(아무 글로 다음 조각 맞히기를 연습)을 먼저 하고, 미세 튜닝(그 모델을 특정 일에 맞게 더 학습. 이 과제에서는 영화 리뷰 감성 분류)을 한다.</li>
+        <li><b>GPT는 Transformer의 절반만 쓴다.</b> 원래 Transformer는 글을 읽는 쪽(encoder)과 글을 만들어 내는 쪽(decoder)으로 되어 있는데, GPT는 decoder 쪽만 쌓았다. 그 안의 핵심 부품이 attention(각 조각이 앞 조각들을 얼마나 참고할지 정하고, 그만큼 정보를 섞어 오는 계산)이다. Transformer는 이 attention을 핵심으로 쓰는 신경망 구조의 이름이다.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>비유: 단어들의 회의</h2>
+    <p class="sec-desc">문장의 조각들을 회의에 모인 사람들로 생각한다. 이 비유 하나를 끝까지 쓴다.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>회의에서</th><th>모델에서</th></tr></thead>
+      <tbody>
+        <tr><td>회의 참석자 한 명</td><td>token (글 조각)</td></tr>
+        <tr><td>참석자 번호표</td><td>token ID (조각 번호)</td></tr>
+        <tr><td>참석자의 성향 프로필 점수</td><td>embedding 벡터 (숫자 목록)</td></tr>
+        <tr><td>앉은 자리 번호</td><td>위치 embedding</td></tr>
+        <tr><td>내가 궁금한 것 / 내 명찰 / 내가 건네줄 메모</td><td>Q / K / V</td></tr>
+        <tr><td>궁금한 것과 명찰이 맞는 정도</td><td>점수 (Q와 K의 내적)</td></tr>
+        <tr><td>아직 말하지 않은 사람의 메모는 못 봄</td><td>mask (미래 가리기)</td></tr>
+        <tr><td>맞는 정도에 따라 메모를 나눠 받기</td><td>softmax 비율로 V 섞기</td></tr>
+        <tr><td>회의를 여러 번 반복</td><td>층(Transformer block) 반복</td></tr>
+        <tr><td>마지막 사람이 낸 결론 한 단어</td><td>다음 token</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>용어 지도: 먼저 넓게 보기</h2>
+    <p class="sec-desc">흐름 순서대로 놓았다. 하나를 누르면 비유, 정확한 정의, 안 하면 무엇이 깨지는지가 열린다. 아래 단계별 그림은 여기 나온 용어만 쓴다.</p>
+    <div class="card">
+      <div class="terms" id="terms"></div>
+      <div class="term-detail" id="termDetail"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>단계별로 따라가기: 안으로 들어가기</h2>
+    <p class="sec-desc">벡터는 그림으로 그릴 수 있게 3칸으로 줄였다. 실제 과제 모델은 64~192칸(<code>emb_dim</code>)이지만 계산 방식은 같다. 단계 5~8과 10의 곱셈·softmax는 이 페이지가 실제로 계산한 값이고, 처음 숫자(embedding 표, 가중치 표, 9단계 이후 벡터)는 설명용으로 손으로 정한 값이다.</p>
+    <div class="card">
+      <div class="controls">
+        <button id="btnFirst" type="button">⏮ 처음</button>
+        <button id="btnPrev" type="button">◀ 이전</button>
+        <button id="btnPlay" type="button" class="primary">▶ 자동재생</button>
+        <button id="btnNext" type="button">다음 ▶</button>
+        <span class="step-count" id="stepCount"></span>
+      </div>
+      <div class="progress" style="margin-top:12px"><i id="progressBar"></i></div>
+      <div class="phases" id="phases"></div>
+      <h3 id="stepTitle" style="margin-top:16px"></h3>
+      <dl class="explain" id="explain"></dl>
+      <pre class="code" id="stepCode"></pre>
+    </div>
+    <div id="stage" class="stage" style="margin-top:16px"></div>
+  </section>
+
+  <section>
+    <h2>헷갈리는 점</h2>
+    <div class="grid">
+      <div class="card"><h3>영상의 격자와 코드의 격자가 뒤집혀 있다</h3><p>DL6 영상의 attention 격자는 세로줄이 Q(보는 쪽), 가로줄이 K다. 과제 코드와 교재는 반대로 <b>가로줄(행)이 Q</b>다. 그래서 가려지는 미래 칸이 영상에서는 대각선 아래, 코드에서는 대각선 위에 있다. 이 페이지는 코드 기준으로 그렸다.</p></div>
+      <div class="card"><h3>attention은 단어를 바꾸지 않는다</h3><p>"정말"의 token ID 967은 끝까지 그대로다. 바뀌는 것은 그 위치의 <b>벡터</b>다. 벡터에 "앞에 영화가 있었다"는 문맥이 섞여 들어갈 뿐이다.</p></div>
+      <div class="card"><h3>미래를 왜 가리나</h3><p>학습할 때는 문장 전체가 한꺼번에 들어온다. "정말" 위치가 뒤의 "재밌다"를 볼 수 있으면 답을 보고 맞히는 셈이라, 실제로 글을 만들 때(뒤가 아직 없을 때) 쓸모가 없어진다.</p></div>
+      <div class="card"><h3>축에 이름이 없다</h3><p>3D 공간의 축은 "긍정도", "명사다움"처럼 사람이 정한 뜻이 아니다. 학습이 숫자를 정하고, 비슷하게 쓰이는 단어가 가까워질 뿐이다.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>핵심 정리</h2>
+    <div class="card"><ul class="summary-list">
+      <li>글 → token ID → embedding 벡터(+위치) → attention과 FeedForward를 묶은 층 × N → 마지막 위치 벡터 → logits → 가장 높은 조각 → 붙여서 반복.</li>
+      <li>attention은 위치마다 Q·K 점수로 "앞쪽 누구를 얼마나 볼지" 비율을 정하고, 그 비율대로 V를 섞어 자기 벡터에 문맥을 넣는다. 미래 칸은 가린다.</li>
+      <li>다음 조각은 마지막 위치에서만 읽는다. 앞의 모든 조각을 본 위치가 거기뿐이기 때문이다.</li>
+    </ul></div>
+    <h3 style="margin-top:24px">확인 질문</h3>
+    <details class="quiz"><summary>1. "이"(첫 번째 위치)의 attention 비율은 왜 항상 [1, 0, 0]일까?</summary><p>앞에 아무도 없고 뒤(미래)는 가려지기 때문이다. 볼 수 있는 칸이 자기 자신 하나뿐이라 softmax 결과가 100%가 된다.</p></details>
+    <details class="quiz"><summary>2. 3단계에서 번호 1503을 그대로 쓰지 않고 벡터로 바꾸는 이유는?</summary><p>번호의 크기는 뜻이 없다(1503이 812보다 "더한" 단어가 아니다). 벡터로 바꾸면 비슷하게 쓰이는 단어를 가까운 화살표로 둘 수 있고, Q·K 내적처럼 "얼마나 맞는지"를 계산할 수 있다.</p></details>
+    <details class="quiz"><summary>3. 10단계에서 "정말" 위치의 벡터를 쓰는 이유는? "영화" 위치를 쓰면 무엇이 문제일까?</summary><p>mask 때문에 "영화" 위치는 "이 영화"까지만 봤다. "정말"까지 본 위치는 마지막 위치뿐이라, "이 영화 정말" 다음을 맞히려면 마지막 위치를 써야 한다.</p></details>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  출처: 교재 『밑바닥부터 만들면서 배우는 LLM』 1장 ·
+  <a href="https://www.youtube.com/watch?v=g38aoGttLhI">3Blue1Brown 한국어 DL5 트랜스포머</a> ·
+  <a href="https://www.youtube.com/watch?v=_Z3rXeJahMs">3Blue1Brown 한국어 DL6 어텐션</a> ·
+  과제 저장소 src/configs.py(층 수, emb_dim), src/attention.py(미래 mask), src/attention_practice.py(점수 ÷ √D, key 방향 softmax), src/model.py(generate_text_simple은 가장 높은 점수 선택) ·
+  token ID와 벡터 값은 설명용으로 만든 값이다.
+</div></footer>
+
+<script>
+/* ===== 테마 토글 ===== */
+const themeBtn = document.getElementById('themeBtn');
+function paintThemeBtn(){
+  const dark = document.documentElement.dataset.theme !== 'light';
+  themeBtn.textContent = dark ? '☀ 라이트' : '☾ 다크';
+  themeBtn.setAttribute('aria-label', dark ? '라이트 모드로 전환' : '다크 모드로 전환');
+}
+themeBtn.onclick = () => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('sv-theme', next); } catch (e) {}
+  paintThemeBtn();
+};
+paintThemeBtn();
+
+/* ===== 용어 지도 ===== */
+const TERMS = [
+  { name:'token', daily:'게임 코인, 로그인 토큰', pos:'글 → [token] → 벡터',
+    analogy:'회의 참석자 한 명. 번호표(token ID)를 달고 있다.',
+    def:'tokenizer(글을 조각으로 자르고 번호를 붙이는 프로그램)가 자른 조각 하나. 조각마다 정수 번호(token ID)가 붙는다. 이 과제는 byte 단위 BPE(Day 2)로 자른다. 띄어쓰기도 byte라서 다른 글자와 한 조각으로 묶일 수 있다. 이 페이지의 "␣영화"는 그렇게 묶인 경우를 가정한 예시다.',
+    ifnot:'글자를 숫자로 바꿀 방법이 없어 신경망에 넣을 수 없다. 신경망은 숫자만 계산한다.' },
+  { name:'벡터', daily:'물리 시간의 화살표', pos:'token ID → [벡터]',
+    analogy:'참석자의 성향 프로필 점수 3개.',
+    def:'숫자를 정해진 개수만큼 줄 세운 목록. 예: [0.2, 0.9, 0.1]. 숫자가 3개면 3D 공간의 화살표 하나로 그릴 수 있다. 64개여도 계산 방식은 같고 그림만 못 그린다.',
+    ifnot:'뜻이 "가깝다/멀다"를 계산할 방법이 없다.' },
+  { name:'embedding', daily:'"끼워 넣기"', pos:'token ID → [embedding] → 벡터',
+    analogy:'번호표를 보고 프로필 카드함에서 그 사람 카드를 꺼내는 일.',
+    def:'token ID를 벡터로 바꾸는 표(vocab_size줄 × emb_dim칸). vocab_size는 어휘, 즉 tokenizer가 아는 조각 종류의 수다. ID가 812면 812번째 줄을 꺼낸다. 표의 숫자는 처음엔 무작위이고, 학습하면서 비슷하게 쓰이는 조각끼리 가까워지도록 바뀐다.',
+    ifnot:'번호 크기(1503 > 812)가 뜻처럼 쓰이는 엉뚱한 계산이 된다.' },
+  { name:'위치 embedding', daily:'', pos:'벡터 + [위치] → attention',
+    analogy:'앉은 자리 번호.',
+    def:'위치 0, 1, 2, …마다 벡터가 하나씩 있는 표(context_length줄). token 벡터에 같은 위치의 위치 벡터를 더한다.',
+    ifnot:'attention은 모든 위치를 한꺼번에 보기 때문에 "영화 정말"과 "정말 영화"를 구별하지 못한다.' },
+  { name:'attention', daily:'주의 집중', pos:'벡터 → [attention] → 문맥이 섞인 벡터',
+    analogy:'회의에서 각자 자기와 관련 있는 사람의 말을 골라 더 많이 듣는 것.',
+    def:'각 위치가 앞쪽 위치들(자기 포함)을 얼마나 참고할지 비율을 정하고, 그 비율대로 정보를 섞어 자기 벡터를 고치는 계산. 바로 뒤의 Q·K·V, 점수·softmax, mask가 이 계산의 부품이다.',
+    ifnot:'각 조각의 벡터가 앞 문맥을 모르는 채로 남아, "정말" 다음을 "영화" 없이 맞혀야 한다.' },
+  { name:'Q · K · V', daily:'', pos:'벡터 → [Q·K·V] → 점수',
+    analogy:'내가 궁금한 것(Q) / 내 명찰(K) / 내가 건네줄 메모(V).',
+    def:'같은 벡터에 서로 다른 가중치 행렬(학습으로 정해지는 숫자 표) W_q, W_k, W_v를 곱해 만든 세 벡터. Q는 query(찾는 것), K는 key(남에게 보이는 이름표), V는 value(건네줄 내용).',
+    ifnot:'한 벡터가 "찾는 것"과 "보여 주는 것"과 "건네줄 것"을 동시에 맡아서, 역할을 따로 배울 수 없다.' },
+  { name:'점수 · softmax', daily:'', pos:'Q·K → [점수 → softmax] → 비율',
+    analogy:'궁금한 것과 명찰이 맞는 정도를 매기고, 그 정도만큼 메모를 나눠 받는 비율로 바꾸기.',
+    def:'점수 = Q와 K의 내적(같은 칸끼리 곱해서 모두 더한 값) ÷ √(칸 수). 방향이 비슷할수록 크다. softmax는 숫자 목록을 0~1 사이, 합이 1인 비율로 바꾸는 함수다. 큰 값은 더 큰 비율을 받는다.',
+    ifnot:'√로 나누지 않으면 칸 수가 많을 때 점수가 커져 softmax가 한 칸에만 쏠린다. softmax가 없으면 섞는 비율의 합이 제멋대로가 된다.' },
+  { name:'mask', daily:'얼굴 마스크', pos:'점수 → [mask] → softmax',
+    analogy:'아직 말하지 않은 사람의 메모는 못 본다.',
+    def:'점수 표에서 미래 위치(대각선 위, 열 번호 > 행 번호)를 softmax 전에 −∞로 채운다. −∞는 softmax 뒤에 정확히 0이 된다.',
+    ifnot:'학습 중에 정답(다음 조각)을 보고 맞히게 되어, 뒤가 없는 실제 생성 때는 맞히지 못한다.' },
+  { name:'층 (Transformer block)', daily:'건물의 층', pos:'attention → [층 × N] → 출력',
+    analogy:'회의를 여러 번 반복하기. 회의할 때마다 각자의 프로필이 더 문맥에 맞게 고쳐진다.',
+    def:'attention과 FeedForward(각 위치 벡터를 혼자 다시 계산하는 작은 신경망)를 묶은 한 단위. 같은 모양의 층을 n_layers번 쌓는다. GPT는 이 층을 쌓은 decoder 쪽 Transformer다.',
+    ifnot:'한 번 섞은 정도의 단순한 관계만 담는다.' },
+  { name:'logits · 고르기', daily:'', pos:'마지막 벡터 → [logits] → 다음 조각',
+    analogy:'마지막 사람이 후보 단어마다 점수를 매기고 1등을 말한다.',
+    def:'logits = 어휘의 모든 조각마다 매긴 softmax 전 점수(vocab_size개). 위치 벡터와 out_head(벡터를 어휘 수만큼의 점수로 바꾸는 마지막 표)의 각 줄을 내적해서 만든다. 모델은 모든 위치에서 logits를 내지만, 글을 만들 때는 마지막 위치 것만 쓴다. 과제의 generate_text_simple은 그중 가장 높은 하나를 고른다(greedy).',
+    ifnot:'벡터를 다시 글 조각으로 돌릴 방법이 없다.' },
+];
+let termIdx = 0;
+function renderTerms(){
+  document.getElementById('terms').innerHTML = TERMS.map((t,i) =>
+    (i ? '<span class="muted" aria-hidden="true">→</span>' : '') +
+    `<button type="button" data-i="${i}" class="${i===termIdx?'on':''}" aria-pressed="${i===termIdx}">${t.name}</button>`).join('');
+  const t = TERMS[termIdx];
+  document.getElementById('termDetail').innerHTML =
+    `<h3>${t.name}</h3><dl class="kv">` +
+    (t.daily ? `<dt>일상 뜻과 구분</dt><dd>일상에서는 "${t.daily}"를 떠올리지만, 여기서는 아래 뜻이다.</dd>` : '') +
+    `<dt>비유</dt><dd>${t.analogy}</dd><dt>정확한 정의</dt><dd>${t.def}</dd>` +
+    `<dt class="ifnot">안 하면</dt><dd>${t.ifnot}</dd><dt>흐름 위치</dt><dd>${t.pos}</dd></dl>`;
+}
+document.getElementById('terms').onclick = e => { const b = e.target.closest('button'); if (b) { termIdx = +b.dataset.i; renderTerms(); } };
+renderTerms();
+
+/* ===== 숫자 (설명용 값 + 실제 계산) ===== */
+const TOK = [ {t:'이', id:812, c:'--role-a'}, {t:'␣영화', id:1503, c:'--role-b'}, {t:'␣정말', id:967, c:'--data'} ];
+const E  = [[0.2,0.9,0.1],[0.9,0.2,0.3],[0.1,0.3,0.9]];        // embedding 표에서 꺼낸 줄 (손으로 정함)
+const PE = [[0.1,0,0],[0,0.1,0],[0,0,0.1]];                     // 위치 0,1,2의 위치 벡터 (손으로 정함)
+const WQ = [[1,0,0],[0,1,0],[2,0,1]], WK = [[2,0,0],[0,1,0],[0,0,1]], WV = [[1,0,0],[0,1,0],[0,0,1]];
+const NEAR = [ {t:'드라마',v:[0.85,0.3,0.35]}, {t:'배우',v:[0.75,0.1,0.2]}, {t:'그',v:[0.3,0.8,0.15]}, {t:'진짜',v:[0.15,0.4,0.8]}, {t:'너무',v:[0.3,0.15,0.75]} ];
+const r2 = v => Math.round(v*100)/100;
+const add = (a,b) => a.map((v,i) => r2(v + b[i]));
+const dot = (a,b) => a.reduce((s,v,i) => s + v*b[i], 0);
+const vm = (x,W) => W[0].map((_,c) => r2(x.reduce((s,v,r) => s + v*W[r][c], 0)));
+const softmax = arr => { const m = Math.max(...arr), ex = arr.map(v => Math.exp(v - m)), z = ex.reduce((a,b) => a+b); return ex.map(e => e/z); };
+const X = E.map((e,i) => add(e, PE[i]));
+const Q = X.map(x => vm(x,WQ)), K = X.map(x => vm(x,WK)), V = X.map(x => vm(x,WV));
+const D = 3;
+const S = Q.map(q => K.map(k => dot(q,k) / Math.sqrt(D)));
+const A = S.map((row,i) => softmax(row.map((v,j) => j > i ? -Infinity : v)));   // 행 = Q(보는 쪽), key 방향 softmax
+const Z = A.map(w => [0,1,2].map(c => w.reduce((s,wj,j) => s + wj*V[j][c], 0)));  // attention 출력 = 비율대로 섞은 V
+const MOVED = add(X[2], Z[2]);                                    // 블록 안에서 원래 벡터에 더해진 결과 (잔차 연결, Day 6)
+const H_LAST = [0.7,0.5,1.3];                                     // 층을 다 지난 뒤 마지막 위치 벡터 (손으로 정함)
+const OUT = [ {t:'␣재밌다',v:[0.3,0.2,1.0]}, {t:'␣최고',v:[0.4,0.1,0.8]}, {t:'␣영화',v:[0.9,0.2,0.3]}, {t:'␣별로',v:[0.1,0.5,0.6]}, {t:'다',v:[0.2,0.4,0.4]}, {t:'이',v:[0.2,0.9,0.1]} ];  // out_head의 줄 (손으로 정함)
+const LOGITS = OUT.map(o => 3*dot(H_LAST, o.v));
+const PROBS = softmax(LOGITS);
+
+// 자체 검사: 계산이 설명과 맞는지
+A.forEach((row,i) => { console.assert(Math.abs(row.reduce((a,b)=>a+b) - 1) < 1e-9, 'attention 행 합이 1이 아님', i);
+  row.forEach((w,j) => { if (j > i) console.assert(w === 0, '미래 칸이 0이 아님', i, j); }); });
+console.assert(A[0][0] === 1, '첫 행은 [1,0,0]이어야 함');
+console.assert(A[2][1] > A[2][0] && A[2][1] > A[2][2], '"정말"은 "영화"를 가장 많이 봐야 함');
+console.assert(Math.abs(Z[2][0] - (A[2][0]*V[0][0] + A[2][1]*V[1][0] + A[2][2]*V[2][0])) < 1e-9, '가중합 오류');
+console.assert(Math.abs(PROBS.reduce((a,b)=>a+b) - 1) < 1e-9, '확률 합이 1이 아님');
+console.assert(PROBS.indexOf(Math.max(...PROBS)) === 0, '가장 높은 조각은 ␣재밌다여야 함');
+
+const f2 = v => (v === -Infinity ? '−∞' : v.toFixed(2));
+const pct = v => Math.round(v*100) + '%';
+const vec = v => '[' + v.map(f2).join(', ') + ']';
+
+/* ===== 단계 정의: 바뀌는 것만 apply에 적는다 ===== */
+const initial = { node:0, split:false, ids:false, vec:false, pos:false, qkv:false, scores:false, mask:false, weights:false, mix:false, panels:['sentence'] };
+const steps = [
+  { phase:'입력', title:'1. 글이 들어온다: "이 영화 정말"',
+    what:'모델이 받은 것은 "이 영화 정말"이라는 글이다. 할 일은 이 뒤에 올 조각 하나를 맞히는 것이다.',
+    why:'LLM은 "다음 조각 맞히기"만 연습한 모델이다. 그래서 입력은 언제나 "지금까지의 글"이다.',
+    ifnot:'', code:[], apply(s){} },
+  { phase:'입력', title:'2. 조각으로 자르고 번호를 붙인다 (token)',
+    what:'tokenizer가 글을 조각 3개로 자르고 번호를 붙인다: 812, 1503, 967. "␣"는 띄어쓰기가 조각 앞에 붙었다는 표시다(어디서 자를지는 학습된 BPE가 정하며, 여기 자른 위치와 번호는 예시다). 이 일은 모델에 넣기 전에 tokenizer(Day 2 BPE)가 한다.',
+    why:'신경망은 숫자만 계산한다. 그래서 글자를 정수 번호로 바꾸는 단계가 반드시 앞에 있다.',
+    ifnot:'글을 모델에 넣을 방법이 없다.', code:[], apply(s){ s.node = 1; s.split = true; s.ids = true; s.panels = ['tokens']; } },
+  { phase:'숫자로', title:'3. 번호를 벡터로 바꾼다 (embedding)',
+    what:'번호마다 embedding 표에서 그 번호의 줄을 꺼낸다. 그 줄이 숫자 3개짜리 벡터다. 아래 3D 공간에서 화살표 하나가 벡터 하나다. 회색 점은 다른 단어들이다.',
+    why:'번호는 크기에 뜻이 없지만, 벡터는 "가깝다/멀다"를 표현할 수 있다. 학습이 끝난 표에서는 "영화" 근처에 "드라마", "배우"가 모인다.',
+    ifnot:'1503이 812보다 "더 크다"는 의미 없는 정보로 계산하게 된다.', code:[], apply(s){ s.node = 2; s.vec = true; s.panels = ['tokens','space']; } },
+  { phase:'숫자로', title:'4. 자리 정보를 더한다 (위치 embedding)',
+    what:'위치 0, 1, 2마다 정해진 위치 벡터를 더한다. 화살표가 조금씩 움직이고, 숫자 기둥의 값이 바뀐다.',
+    why:'다음 단계의 attention은 모든 위치를 한꺼번에 본다. 순서 정보가 숫자 안에 없으면 "영화 정말"과 "정말 영화"가 똑같아진다.',
+    ifnot:'단어 순서를 바꿔도 같은 결과가 나온다.', code:[], apply(s){ s.pos = true; } },
+  { phase:'attention', title:'5. 벡터마다 Q·K·V 세 개를 만든다',
+    what:'각 위치 벡터에 가중치 행렬 W_q, W_k, W_v를 곱해 Q(찾는 것), K(명찰), V(건네줄 내용)를 만든다. 세 위치 모두 같은 행렬을 쓴다.',
+    why:'같은 "정말"이라도 무엇을 찾는지(Q), 남에게 어떻게 보이는지(K), 무엇을 건네줄지(V)는 역할이 다르다. 그래서 행렬을 따로 둔다.',
+    ifnot:'한 벡터가 세 역할을 다 맡아 따로 배울 수 없다.', code:[], apply(s){ s.node = 3; s.qkv = true; s.panels = ['tokens','attn']; } },
+  { phase:'attention', title:'6. 점수 표를 만들고 미래 칸을 가린다',
+    what:'행은 보는 쪽(Q), 열은 보이는 쪽(K)이다. 칸마다 Q·K 내적을 √3으로 나눈 점수를 적는다. 그다음 대각선 위(나보다 뒤에 있는 위치)를 −∞로 가린다.',
+    why:'내적은 두 벡터 방향이 비슷할수록 크다. "정말" 행에서 "영화" 칸 점수가 가장 큰 것은, 정말이 찾는 것(Q)과 영화의 명찰(K)이 잘 맞는다는 뜻이다.',
+    ifnot:'미래를 안 가리면 학습 때 정답을 보고 맞히게 된다.',
+    code:['// 제공 코드 (src/attention.py): 미래 위치가 1인 상삼각 행렬','!torch.triu(torch.ones(context_length, context_length), diagonal=1)'],
+    apply(s){ s.scores = true; s.mask = true; } },
+  { phase:'attention', title:'7. softmax로 비율을 만든다',
+    what:'행마다 softmax를 적용해 점수를 합이 1인 비율로 바꾼다. −∞ 칸은 0이 된다. 점 크기가 비율이다. "정말" 행은 이 ' + pct(A[2][0]) + ', 영화 ' + pct(A[2][1]) + ', 정말 ' + pct(A[2][2]) + '이다.',
+    why:'비율이어야 "앞쪽 누구의 V를 몇 %씩 가져올지"로 쓸 수 있다. 첫 행("이")은 볼 수 있는 칸이 자기뿐이라 100%다.',
+    ifnot:'섞는 비율의 합이 제멋대로라 결과 벡터 크기가 들쭉날쭉해진다.', code:[], apply(s){ s.weights = true; } },
+  { phase:'attention', title:'8. 비율대로 V를 섞는다: "정말"에 "영화"가 스며든다',
+    what:'"정말" 위치의 attention 출력 = ' + r2(A[2][0]) + '×V(이) + ' + r2(A[2][1]) + '×V(영화) + ' + r2(A[2][2]) + '×V(정말). 이 출력이 블록 안에서 원래 벡터에 더해져, "정말" 화살표가 "영화" 쪽으로 움직인다.',
+    why:'이제 "정말" 벡터는 그냥 "정말"이 아니라 "영화에 대한 정말"이라는 문맥을 담는다. token ID 967은 그대로고, 바뀐 것은 벡터다. (원래 벡터에 더하는 일은 잔차 연결이 하며 Day 6에서 다룬다.)',
+    ifnot:'각 위치가 앞 단어를 모르는 채로 남아, 문맥 없이 다음 조각을 맞혀야 한다.', code:[], apply(s){ s.mix = true; s.panels = ['tokens','attn','space']; } },
+  { phase:'층 반복', title:'9. 같은 모양의 층을 여러 번 통과한다',
+    what:'5~8단계(attention)와 FeedForward를 묶은 한 층을 n_layers번 통과한다. 과제의 SMOKE 설정은 2층, BASIC 설정은 4층이다. 층마다 가중치 행렬은 따로 있다.',
+    why:'한 번 섞은 벡터를 다시 섞으면 "관계의 관계"처럼 더 넓은 문맥을 담을 수 있다.',
+    ifnot:'한 번 참고한 정도의 단순한 관계만 담는다.',
+    code:['// 제공 코드 (src/configs.py)','!SMOKE_CONFIG = {"emb_dim": 64, "n_layers": 2, ...}','!BASIC_CONFIG = {"emb_dim": 192, "n_layers": 4, ...}'],
+    apply(s){ s.node = 4; s.panels = ['stack']; } },
+  { phase:'출력', title:'10. 마지막 위치에서 다음 조각 점수를 매기고 고른다',
+    what:'모델은 위치마다 어휘의 모든 조각에 점수(logits)를 매긴다. 다음 조각을 고를 때는 마지막 위치("정말")의 점수만 쓴다. softmax로 바꾸면 "␣재밌다"가 ' + pct(PROBS[0]) + '로 가장 높다. 과제의 generate_text_simple은 가장 높은 하나를 고른다(greedy).',
+    why:'mask 때문에 앞의 모든 조각을 본 위치는 마지막 위치뿐이다. 그래서 "이 영화 정말" 다음은 마지막 위치에서 읽는다.',
+    ifnot:'중간 위치를 쓰면 글의 앞부분만 보고 맞히게 된다.', code:[], apply(s){ s.node = 5; s.panels = ['probs']; } },
+  { phase:'출력', title:'11. 고른 조각을 붙이고 처음부터 다시',
+    what:'"␣재밌다"(번호 2210, 설명용)를 입력 끝에 붙여 [812, 1503, 967, 2210]으로 1단계부터 다시 돈다.',
+    why:'모델은 한 번에 조각 하나만 만든다. 긴 글은 이 고리를 여러 번 돌아서 나온다. 자기가 낸 출력을 다시 입력으로 쓰는 이 방식을 자기회귀(autoregressive)라고 한다.',
+    ifnot:'조각 하나만 나오고 끝난다.', code:[], apply(s){ s.node = 6; s.panels = ['loop']; } },
+];
+
+/* ===== 누적 상태 계산 ===== */
+const states = [];
+steps.reduce((prev, st) => { const s = structuredClone(prev); st.apply(s); states.push(s); return s; }, initial);
+
+function esc(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function codeHTML(lines){
+  return lines.map(l => { const i = l.indexOf('//');
+    return `<span class="ln${l.startsWith('!') ? ' hl' : ''}">` +
+      (i < 0 ? esc(l.replace(/^!/,'')) : esc(l.slice(0,i).replace(/^!/,'')) + `<span class="cm">${esc(l.slice(i))}</span>`) + '</span>'; }).join('');
+}
+
+/* ===== 무대 그리기 ===== */
+const NODES = ['글','token','벡터','attention','층 반복','다음 조각','붙여서 반복'];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let yaw = -0.7, pitch = 0.45, anim = 1, curState = null;
+
+function miniHTML(s){
+  return `<div class="mini" aria-label="지금 위치">` + NODES.map((n,i) =>
+    (i ? '<span class="a">→</span>' : '') + `<span class="n${i===s.node?' on':''}">${n}</span>`).join('') + '</div>';
+}
+function tokVec(s,i){ return i === 2 && s.mix ? MOVED : (s.pos ? X[i] : E[i]); }
+function tokensHTML(s){
+  const cards = TOK.map((t,i) => {
+    let h = `<div class="tok" style="color:var(${t.c})"><span class="t">${t.t}</span>`;
+    if (s.ids) h += `<span class="id">ID ${t.id}</span>`;
+    if (s.vec) { const v = tokVec(s,i); h += `<div class="vcol${i===2&&s.mix?' moved':''}" style="color:var(--text)">${v.map(f2).map(x=>`<span>${x}</span>`).join('')}</div><span class="cap">${i===2&&s.mix?'문맥이 섞인 벡터':s.pos?'+ 위치 '+i:'위치 '+i}</span>`; }
+    return h + '</div>';
+  }).join('');
+  return `<div class="card" data-k="tokens"><div class="panel-title">조각 · 번호${s.vec ? ' · 숫자 기둥(벡터)' : ''}</div><div class="toks">${cards}</div></div>`;
+}
+function sentenceHTML(){
+  return `<div class="card" data-k="sentence"><div class="panel-title">입력 글</div><p style="font-size:24px;margin:0">이 영화 정말 <span class="blank">?</span></p></div>`;
+}
+function attnHTML(s){
+  const qkvRows = TOK.map((t,i) => `<tr><td style="color:var(${t.c});font-weight:700">${t.t}</td><td class="qkv">${vec(Q[i])}</td><td class="qkv">${vec(K[i])}</td><td class="qkv">${vec(V[i])}</td></tr>`).join('');
+  let h = `<div class="card" data-k="attn"><div class="panel-title">Q · K · V (행렬 곱 결과, 실제 계산)</div>
+    <div class="table-wrap"><table><thead><tr><th>위치</th><th>Q 찾는 것</th><th>K 명찰</th><th>V 건네줄 내용</th></tr></thead><tbody>${qkvRows}</tbody></table></div>`;
+  if (s.scores) {
+    h += `<div class="panel-title" style="margin-top:20px">${s.weights ? 'attention 비율 (점 크기 = 비율, 행 합 = 1)' : '점수 = Q·K ÷ √3'}</div><div class="agrid">`;
+    h += `<div class="h muted">보는 쪽 ↓ / 보이는 쪽 →</div>` + TOK.map(t => `<div class="h" style="color:var(${t.c})">${t.t}<br><span class="muted">K</span></div>`).join('');
+    TOK.forEach((t,i) => {
+      h += `<div class="rh" style="color:var(${t.c})">${t.t}&nbsp;<span class="muted">Q</span></div>`;
+      TOK.forEach((_,j) => {
+        const masked = s.mask && j > i, rowOn = s.mix && i === 2;
+        let inner;
+        if (masked) inner = s.weights ? '0<span class="small">가림</span>' : '−∞<span class="small">가림</span>';
+        else if (s.weights) { const d = Math.round(8 + 36*Math.sqrt(A[i][j])); inner = `<span class="dot" style="width:${d}px;height:${d}px"></span>${pct(A[i][j])}`; }
+        else inner = f2(S[i][j]);
+        h += `<div class="c${masked?' mask':''}${rowOn?' row-on':''}">${inner}</div>`;
+      });
+    });
+    h += '</div>';
+    if (s.mask) h += `<div class="legend"><span style="color:var(--warn)"><i class="dash"></i>가린 미래 칸</span>${s.weights ? '<span style="color:var(--accent)"><i></i>비율 점</span>' : ''}<span>DL6 영상은 가로·세로가 이 표와 반대다</span></div>`;
+  }
+  if (s.mix) h += `<div class="mix">"정말" 출력 = ${r2(A[2][0])}×${vec(V[0])} + ${r2(A[2][1])}×${vec(V[1])} + ${r2(A[2][2])}×${vec(V[2])}<br>= ${vec(Z[2].map(r2))}<br><span class="small muted">(표시는 소수 둘째 자리 반올림)</span><br>원래 벡터 ${vec(X[2])} + 출력 = <b style="color:var(--accent)">${vec(MOVED)}</b></div>`;
+  return h + '</div>';
+}
+function spaceHTML(s){
+  return `<div class="card" data-k="space"><div class="row" style="justify-content:space-between;margin-bottom:12px"><span class="panel-title" style="margin:0">3D 공간: 화살표 하나 = 벡터 하나 (드래그해서 돌리기)</span>
+    <span class="row" style="gap:8px"><button type="button" data-rot="-1" aria-label="왼쪽으로 돌리기">◀ 돌리기</button><button type="button" data-rot="1" aria-label="오른쪽으로 돌리기">돌리기 ▶</button></span></div>
+    <div class="space" id="space"><svg id="spaceSvg" aria-hidden="true"></svg></div>
+    <div class="legend">${TOK.map(t=>`<span style="color:var(${t.c})"><i></i>${t.t}</span>`).join('')}<span style="color:var(--text-3)">● 다른 단어</span>${s.mix?'<span style="color:var(--accent)"><i></i>attention 출력만큼 이동</span><span style="color:var(--text-3)"><i class="dash"></i>이동 전 "정말"</span>':''}</div></div>`;
+}
+function stackHTML(){
+  const n = 2;
+  const layers = [`<div class="layer base" style="--i:0"></div>`].concat([...Array(n)].map((_,i)=>`<div class="layer" style="--i:${i+1}"></div>`)).join('');
+  return `<div class="card" data-k="stack"><div class="panel-title">층 쌓기 (SMOKE 설정: 2층)</div><div class="stack-wrap">
+    <div class="stack"><div class="stack-inner">${layers}<div class="cube" style="--top:${(n)*56}px"></div></div></div>
+    <div class="stack-side"><ul class="summary-list">
+      <li><span class="muted">맨 아래 회색</span>: embedding + 위치 (3~4단계)</li>
+      <li><span style="color:var(--accent);font-weight:700">층 1</span>: attention(5~8단계) → FeedForward</li>
+      <li><span style="color:var(--accent);font-weight:700">층 2</span>: 같은 모양, 다른 가중치</li>
+      <li><span style="color:var(--data);font-weight:700">노란 상자</span>: 한 위치의 벡터가 층을 지나 위로 올라간다</li>
+    </ul><p class="small muted" style="margin-top:12px">BASIC 설정은 4층이다. 층을 지날 때마다 벡터 크기(칸 수)는 그대로이고 값만 바뀐다.</p></div></div></div>`;
+}
+function probsHTML(){
+  const order = PROBS.map((p,i)=>i).sort((a,b)=>PROBS[b]-PROBS[a]);
+  const bars = order.map((i,k) => `<div class="bar${k===0?' top':''}"><span class="w">${OUT[i].t}</span><span class="track"><i style="width:${(PROBS[i]*100).toFixed(1)}%"></i></span><span class="p">${pct(PROBS[i])}</span></div>`).join('');
+  return `<div class="card" data-k="probs"><div class="panel-title">마지막 위치 벡터 ${vec(H_LAST)} (손으로 정한 값) → 후보마다 점수 → softmax</div>
+    <p style="font-size:24px;margin:0 0 16px">이 영화 정말 <span class="blank" style="color:var(--data)">재밌다</span></p>
+    <div class="bars">${bars}</div>
+    <p class="small muted" style="margin-top:12px">후보는 6개만 그렸다. 실제로는 어휘 전체(SMOKE 300개, BASIC 3000개)에 점수를 매긴다. 노란 막대가 greedy로 고른 조각이다. 표시는 반올림한 값이라 합이 정확히 100%가 아닐 수 있다.</p></div>`;
+}
+function loopHTML(){
+  const all = TOK.concat([{t:'␣재밌다', id:2210, c:'--accent'}]);
+  return `<div class="card" data-k="loop"><div class="panel-title">다음 입력</div>
+    <div class="toks">${all.map((t,i)=>`<div class="tok" style="color:var(${t.c})"><span class="t${i===3?' ghost':''}">${t.t}</span><span class="id">ID ${t.id}</span></div>`).join('')}</div>
+    <p class="ids" style="margin-top:16px">[812, 1503, 967] → [812, 1503, 967, <b style="color:var(--accent)">2210</b>] ↺ 1단계로</p></div>`;
+}
+
+/* 3D 투영: 칸1 → 가로, 칸2 → 깊이, 칸3 → 위 */
+function drawSpace(){
+  const box = document.getElementById('space'); if (!box || !curState) return;
+  const s = curState, W = box.clientWidth, H = box.clientHeight, SC = Math.min(W, H*1.4) * 0.36;
+  const P = v => { const x = v[0]-0.6, z = v[1]-0.6, y = v[2]-0.55;
+    const x1 = x*Math.cos(yaw) - z*Math.sin(yaw), z1 = x*Math.sin(yaw) + z*Math.cos(yaw);
+    const y2 = y*Math.cos(pitch) - z1*Math.sin(pitch);
+    return [W/2 + x1*SC, H*0.56 - y2*SC]; };
+  const svg = document.getElementById('spaceSvg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let g = '';
+  for (let t = 0; t <= 1.5001; t += 0.5) {
+    const a = P([t,0,0]), b = P([t,1.5,0]), c = P([0,t,0]), d = P([1.5,t,0]);
+    g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" style="stroke:var(--border)"/><line x1="${c[0]}" y1="${c[1]}" x2="${d[0]}" y2="${d[1]}" style="stroke:var(--border)"/>`;
+  }
+  const o = P([0,0,0]);
+  [[1.6,0,0],[0,1.6,0],[0,0,1.5]].forEach(e => { const p = P(e); g += `<line x1="${o[0]}" y1="${o[1]}" x2="${p[0]}" y2="${p[1]}" style="stroke:var(--text-3)" stroke-width="1.5"/>`; });
+  const arrow = (from, to, color, dash) => { const a = P(from), b = P(to), ang = Math.atan2(b[1]-a[1], b[0]-a[0]), L = 11;
+    const h1 = [b[0]-L*Math.cos(ang-0.4), b[1]-L*Math.sin(ang-0.4)], h2 = [b[0]-L*Math.cos(ang+0.4), b[1]-L*Math.sin(ang+0.4)];
+    return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" style="stroke:var(${color})" stroke-width="3" ${dash?'stroke-dasharray="6 5" opacity=".7"':''} stroke-linecap="round"/>` +
+      (dash ? '' : `<polygon points="${b[0]},${b[1]} ${h1[0]},${h1[1]} ${h2[0]},${h2[1]}" style="fill:var(${color})"/>`); };
+  NEAR.forEach(n => { const p = P(n.v); g += `<circle cx="${p[0]}" cy="${p[1]}" r="4" style="fill:var(--text-3)"/>`; });
+  const labels = [];
+  NEAR.forEach(n => labels.push({t:n.t, p:P(n.v), dim:true}));
+  [['칸 1',[1.6,0,0]],['칸 2',[0,1.6,0]],['칸 3',[0,0,1.5]]].forEach(([t,v]) => labels.push({t, p:P(v), dim:true}));
+  TOK.forEach((t,i) => {
+    let v = s.pos ? X[i] : E[i];
+    if (i === 2 && s.mix) { g += arrow([0,0,0], X[2], '--data', true); const cur = X[2].map((x,k) => x + (MOVED[k]-x)*anim); g += arrow(X[2], cur, '--accent', false); v = cur; }
+    g += arrow([0,0,0], v, t.c, false);
+    labels.push({t:t.t, p:P(v), c:t.c});
+  });
+  svg.innerHTML = g;
+  box.querySelectorAll('.lbl').forEach(l => l.remove());
+  labels.forEach(l => { const d = document.createElement('div'); d.className = 'lbl' + (l.dim ? ' dim' : ''); d.textContent = l.t; if (l.c) d.style.color = `var(${l.c})`;
+    box.appendChild(d); const w = d.offsetWidth, h = d.offsetHeight;
+    d.style.left = Math.max(2, Math.min(W - w - 2, l.p[0] - w/2)) + 'px';
+    d.style.top = Math.max(2, Math.min(H - h - 2, l.dim ? l.p[1] + 6 : l.p[1] - h - 6)) + 'px'; });  // 다른 단어 라벨은 점 아래, token 라벨은 화살표 끝 위
+}
+function bindSpace(){
+  const box = document.getElementById('space'); if (!box) return;
+  let drag = null;
+  box.onpointerdown = e => { drag = [e.clientX, e.clientY]; box.setPointerCapture(e.pointerId); box.style.cursor = 'grabbing'; };
+  box.onpointermove = e => { if (!drag) return; yaw += (e.clientX - drag[0]) * 0.01; pitch = Math.max(0.05, Math.min(1.3, pitch + (e.clientY - drag[1]) * 0.006)); drag = [e.clientX, e.clientY]; drawSpace(); };
+  box.onpointerup = box.onpointercancel = () => { drag = null; box.style.cursor = ''; };
+  document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => { yaw += 0.35 * +b.dataset.rot; drawSpace(); });
+}
+
+function renderStage(s, prev){
+  curState = s;
+  const parts = { sentence:sentenceHTML, tokens:tokensHTML, attn:attnHTML, space:spaceHTML, stack:stackHTML, probs:probsHTML, loop:loopHTML };
+  const stage = document.getElementById('stage');
+  stage.innerHTML = miniHTML(s) + s.panels.map(p => parts[p](s)).join('');
+  if (prev) stage.querySelectorAll('[data-k]').forEach(el => {
+    const k = el.dataset.k, keys = { tokens:['ids','vec','pos','mix'], attn:['qkv','scores','mask','weights','mix'], space:['pos','mix'] }[k] || [];
+    if (!prev.panels.includes(k) || keys.some(x => prev[x] !== s[x])) el.classList.add('changed'); });
+  const enteringMix = s.mix && prev && !prev.mix;
+  anim = enteringMix && !reduced ? 0 : 1;
+  bindSpace(); drawSpace();
+  if (anim < 1) { const t0 = performance.now(); const tick = now => { if (curState !== s) return; anim = Math.min(1, (now - t0) / 900); drawSpace(); if (anim < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+}
+addEventListener('resize', drawSpace);
+/* ===== 컨트롤 ===== */
+const phaseNames = [...new Set(steps.map(s => s.phase))];
+document.getElementById('phases').innerHTML = phaseNames.map(p => `<button type="button" data-p="${p}">${p}</button>`).join('');
+document.getElementById('phases').onclick = e => { const p = e.target.dataset.p; if (p) { stop(); go(steps.findIndex(s => s.phase === p)); } };
+
+let idx = 0, timer = null;
+function go(i){
+  idx = Math.max(0, Math.min(steps.length - 1, i));
+  const st = steps[idx];
+  document.getElementById('stepCount').textContent = `${idx + 1} / ${steps.length}`;
+  document.getElementById('progressBar').style.width = `${(idx + 1) / steps.length * 100}%`;
+  document.querySelectorAll('#phases button').forEach(b => b.classList.toggle('on', b.dataset.p === st.phase));
+  document.getElementById('stepTitle').textContent = st.title;
+  document.getElementById('explain').innerHTML =
+    `<dt>무슨 일이</dt><dd>${st.what}</dd><dt>왜</dt><dd>${st.why}</dd>` +
+    (st.ifnot ? `<dt class="ifnot">안 하면</dt><dd>${st.ifnot}</dd>` : '');
+  const code = document.getElementById('stepCode');
+  code.hidden = !st.code.length; code.innerHTML = codeHTML(st.code);
+  renderStage(states[idx], idx > 0 ? states[idx - 1] : null);
+  document.getElementById('btnFirst').disabled = document.getElementById('btnPrev').disabled = idx === 0;
+  document.getElementById('btnNext').disabled = idx === steps.length - 1;
+}
+function stop(){ clearInterval(timer); timer = null; document.getElementById('btnPlay').textContent = '▶ 자동재생'; }
+document.getElementById('btnFirst').onclick = () => { stop(); go(0); };
+document.getElementById('btnPrev').onclick = () => { stop(); go(idx - 1); };
+document.getElementById('btnNext').onclick = () => { stop(); go(idx + 1); };
+document.getElementById('btnPlay').onclick = () => {
+  if (timer) return stop();
+  if (idx === steps.length - 1) go(0);
+  document.getElementById('btnPlay').textContent = '⏸ 일시정지';
+  timer = setInterval(() => idx >= steps.length - 1 ? stop() : go(idx + 1), 4500);
+};
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select')) return;
+  if (e.key === 'ArrowRight') { stop(); go(idx + 1); }
+  if (e.key === 'ArrowLeft') { stop(); go(idx - 1); }
+});
+go(0);
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ train은 이 두 함수로 "가장 자주 붙어 나오는 pair를 새 token으�
 """
 import json
 from pathlib import Path
+from collections import Counter
 
 PAD_TOKEN, UNK_TOKEN, BOS_TOKEN, EOS_TOKEN = "<pad>", "<unk>", "<bos>", "<eos>"
 SPECIAL_TOKENS = [PAD_TOKEN, UNK_TOKEN, BOS_TOKEN, EOS_TOKEN]
@@ -29,7 +30,15 @@ def get_pair_counts(ids: list[int]) -> dict[tuple[int, int], int]:
 
     힌트: zip(ids, ids[1:])를 쓰면 인접 쌍을 순회할 수 있습니다.
     """
-    raise NotImplementedError("get_pair_counts를 구현하세요.")
+    # 간소화 전 코드
+    # pair_cnt = {}
+    # pair_list = list(zip(ids, ids[1:]))
+    # for attr in pair_list:
+    #     pair_cnt[attr] = pair_cnt.get(attr, 0) + 1
+    
+    # 모듈 사용으로 간소화한 코드
+    return dict(Counter(zip(ids, ids[1:])))
+    # raise NotImplementedError("get_pair_counts를 구현하세요.")
 
 
 def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
@@ -45,7 +54,17 @@ def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
     - 왼쪽부터 훑으면서 매칭되면 두 칸을 건너뜁니다. 겹쳐서 치환하면 안 됩니다.
     - 입력 리스트를 제자리에서 수정하지 말고 새 리스트를 반환하세요.
     """
-    raise NotImplementedError("merge_pair를 구현하세요.")
+    i = 0
+    result = []
+    while i<len(ids):
+        if len(ids) > i+1 and (ids[i], ids[i+1]) == pair:
+            result.append(new_id)
+            i+=2
+        else:
+            result.append(ids[i])
+            i+=1
+    return result
+    # raise NotImplementedError("merge_pair를 구현하세요.")
 
 
 class BPETokenizer:
@@ -96,7 +115,16 @@ class BPETokenizer:
         self._init_special_tokens()
         ids = [b + BYTE_OFFSET for b in corpus.encode("utf-8")]
         while len(self.id_to_token) < self.vocab_size:
-            raise NotImplementedError("BPETokenizer.train의 병합 루프를 구현하세요.")
+            counts = get_pair_counts(ids)   # 각 pair별로 몇번 나오는지 개수 체크
+            if not counts: break    # count가 비어있으면 종료 (더할게 없음)
+            max_pair = max(counts, key = lambda p: (counts[p], -p[0], -p[1])) # count로 센 pair중 가장 많이 있는 pair 찾기
+            if counts[max_pair] < 2: break  # 가장 많은 페어 개수가 1개면 종료
+            new_token = self.id_to_token[max_pair[0]] + self.id_to_token[max_pair[1]] # 이전 byte 합쳐서 새 토큰 만듦
+            self.token_to_id[new_token] = len(self.id_to_token) # 새 토큰에 새 ID 저장 (ID는 id_to_token의 개수와 같음 기존 토큰사전길이에서 하나 더 추가한거여서)
+            self.id_to_token[self.token_to_id[new_token]] = new_token   # 새 ID에 토큰 저장
+            self.merges.append(max_pair)    # merges = 규칙인데 새로 pair 토큰으로 만들고 new_id 만들었으니까 갱신해줘야함
+            ids = merge_pair(ids, max_pair, self.token_to_id[new_token])    # 머지해서 ids 갱신으로 다음 쌍도록 만듦
+            # raise NotImplementedError("BPETokenizer.train의 병합 루프를 구현하세요.")
         return self
 
     def save(self, path):
