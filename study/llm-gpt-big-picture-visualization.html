@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM과 GPT 개념 지도</title>
+<script>
+  // 저장된 테마를 그리기 전에 적용 (깜빡임 방지)
+  try { const t = localStorage.getItem('sv-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  /* ===== 토큰 (style-guide.md 2·3장) — 페이지마다 바꾸지 않는다 ===== */
+  :root{
+    color-scheme: dark;
+    --bg:#0f1115; --surface:#171a21; --surface-2:#1f232c; --border:#2c313c;
+    --text:#e8eaef; --text-2:#aab1be; --text-3:#8a92a1;
+    --accent:#8b9bff; --on-accent:#0b0d12;
+    --role-a:#38bdf8; --role-b:#34d399; --data:#fbbf24; --warn:#f87171;
+    --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  :root[data-theme="light"]{
+    color-scheme: light;
+    --bg:#f6f7f9; --surface:#ffffff; --surface-2:#f0f2f5; --border:#dde1e7;
+    --text:#1a1d23; --text-2:#4b5260; --text-3:#5c6370;
+    --accent:#4338ca; --on-accent:#ffffff;
+    --role-a:#075985; --role-b:#065f46; --data:#854d0e; --warn:#b91c1c;
+  }
+
+  /* ===== 기본 ===== */
+  *,*::before,*::after{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:400 15px/1.65 var(--font);
+    word-break:keep-all; overflow-wrap:anywhere;
+    transition:background .2s,color .2s;
+  }
+  a{color:var(--accent);}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 16px;}
+  section{margin:56px 0;}
+  h1,h2,h3{line-height:1.3;margin:0;}
+  h1{font-size:32px;letter-spacing:-.01em;margin:8px 0 12px;}
+  h2{font-size:24px;margin-bottom:8px;}
+  h3{font-size:17px;margin-bottom:8px;}
+  p{margin:0 0 12px;}
+  .kicker{font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--accent);}
+  .lead{font-size:17px;color:var(--text-2);max-width:68ch;}
+  .sec-desc{color:var(--text-2);max-width:68ch;margin-bottom:20px;}
+  .muted{color:var(--text-3);}
+  .small{font-size:13px;}
+  b,strong{font-weight:700;}
+
+  /* ===== 상단 바 + 테마 토글 ===== */
+  .topbar{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);}
+  .topbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;}
+  .topbar-title{font-size:13px;font-weight:700;color:var(--text-2);min-width:0;}
+
+  /* ===== 레이아웃 ===== */
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
+  .grid>*,.row>*{min-width:0;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;min-width:0;}
+  .card>:last-child{margin-bottom:0;}
+
+  /* ===== 칩 · 콜아웃 ===== */
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;line-height:1.5;padding:2px 10px;border-radius:999px;white-space:nowrap;color:var(--text-2);background:var(--surface-2);border:1px solid var(--border);}
+  .chip.a{color:var(--role-a);background:color-mix(in srgb,var(--role-a) 14%,transparent);border-color:color-mix(in srgb,var(--role-a) 35%,transparent);}
+  .chip.b{color:var(--role-b);background:color-mix(in srgb,var(--role-b) 14%,transparent);border-color:color-mix(in srgb,var(--role-b) 35%,transparent);}
+  .chip.data{color:var(--data);background:color-mix(in srgb,var(--data) 14%,transparent);border-color:color-mix(in srgb,var(--data) 35%,transparent);}
+  .chip.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent);border-color:color-mix(in srgb,var(--warn) 35%,transparent);}
+  .callout{border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:8px;padding:14px 16px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));}
+  .callout.warn{border-left-color:var(--warn);background:color-mix(in srgb,var(--warn) 8%,var(--surface));}
+
+  /* ===== 코드 · 표 ===== */
+  code{font-family:var(--mono);font-size:.9em;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:1px 6px;}
+  pre.code{margin:0;padding:12px 0;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;font:13px/1.7 var(--mono);}
+  pre.code .ln{display:block;padding:0 16px 0 28px;text-indent:-12px;white-space:pre-wrap;border-left:3px solid transparent;}
+  pre.code .ln.hl{background:color-mix(in srgb,var(--data) 16%,transparent);border-left-color:var(--data);}
+  pre.code .cm{color:var(--text-3);}
+  .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:8px;}
+  table{border-collapse:collapse;width:100%;font-size:15px;}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top;}
+  th{font-size:13px;color:var(--text-3);background:var(--surface-2);}
+  tr:last-child td{border-bottom:0;}
+
+  /* ===== 버튼 · 진행 바 ===== */
+  button{font:inherit;font-size:14px;font-weight:600;line-height:1.4;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px 14px;cursor:pointer;transition:border-color .2s,background .2s;}
+  button:hover:not(:disabled){border-color:var(--text-3);}
+  button:disabled{opacity:.4;cursor:not-allowed;}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);}
+  button.ghost{background:transparent;}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .progress{height:4px;background:var(--surface-2);border-radius:999px;overflow:hidden;}
+  .progress>i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s;}
+
+  /* ===== 단계형 설명 ===== */
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .step-count{font-size:13px;color:var(--text-3);font-variant-numeric:tabular-nums;margin-left:auto;}
+  .phases{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0;}
+  .phases button{font-size:13px;padding:4px 12px;border-radius:999px;}
+  .phases button.on{border-color:var(--accent);color:var(--accent);}
+  .explain{display:grid;grid-template-columns:72px 1fr;gap:8px 12px;margin:16px 0;}
+  .explain dt{font-size:13px;font-weight:700;color:var(--text-3);padding-top:2px;}
+  .explain dd{margin:0;}
+  .explain dt.ifnot{color:var(--warn);}
+  @media (max-width:520px){ .explain{grid-template-columns:1fr;gap:2px;} .explain dd{margin-bottom:10px;} }
+  .changed{animation:flash .8s ease;}
+  @keyframes flash{0%{box-shadow:0 0 0 3px var(--data);}100%{box-shadow:0 0 0 0 transparent;}}
+
+  /* ===== 확인 질문 ===== */
+  details.quiz{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;}
+  details.quiz+details.quiz{margin-top:8px;}
+  details.quiz summary{cursor:pointer;font-weight:600;}
+  details.quiz[open] summary{margin-bottom:8px;}
+  .summary-list{margin:0;padding-left:20px;}
+  .summary-list li+li{margin-top:6px;}
+  footer{border-top:1px solid var(--border);padding:24px 0 48px;color:var(--text-3);font-size:13px;}
+
+  @media (prefers-reduced-motion: reduce){ *{animation:none !important;transition:none !important;} }
+
+  /* ===== 페이지 전용 ===== */
+  /* 흐름 지도 */
+  .flow{display:flex;align-items:stretch;gap:8px;}
+  .flow-node{flex:1 1 0;min-width:0;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;}
+  .flow-node .t{font-weight:700;}
+  .flow-node .d{font-size:13px;color:var(--text-2);margin-top:4px;}
+  .flow-node.model .t{color:var(--role-a);}
+  .flow-arrow{flex:0 0 auto;align-self:center;color:var(--text-3);font-weight:700;}
+  .flow-arrow::before{content:"→";}
+  .loop-note{margin:8px 0 0;font-size:13px;color:var(--text-3);text-align:right;}
+  @media (max-width:760px){ .flow{flex-direction:column;} .flow-arrow::before{content:"↓";} .loop-note{text-align:left;} }
+
+  /* 겹친 상자 (AI ⊃ ML ⊃ DL ⊃ LLM) */
+  .nest{border:1px solid var(--border);border-radius:12px;padding:12px 14px 14px;background:var(--surface-2);}
+  .nest .nest{margin-top:10px;background:var(--surface);}
+  .nest .nest .nest{background:var(--surface-2);}
+  .nest-t{font-weight:700;}
+  .nest-d{font-size:13px;color:var(--text-2);}
+  .nest.llm{border-color:var(--role-a);}
+  .nest.llm .nest-t{color:var(--role-a);}
+
+  /* 숫자 카드 */
+  .stat{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;}
+  .stat .v{font:700 24px/1.3 var(--mono);}
+  .stat .l{font-size:13px;color:var(--text-3);}
+
+  /* 비유 대응표 */
+  .map{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface);}
+  .map-row{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1.3fr);gap:16px;padding:14px 20px;border-top:1px solid var(--border);align-items:start;}
+  .map-row>*{min-width:0;}
+  .map-head{background:var(--surface-2);font-size:13px;font-weight:700;color:var(--text-3);border-top:0;padding:10px 20px;}
+  .map-term{font-weight:700;}
+  .map-ana{font-weight:600;}
+  .map-real{color:var(--text-2);}
+  @media (max-width:760px){
+    .map-row{grid-template-columns:1fr;gap:4px;}
+    .map-head{display:none;}
+    .map-ana::before{content:"비유 · ";color:var(--text-3);font-weight:700;}
+    .map-real::before{content:"실제 · ";color:var(--text-3);font-weight:700;}
+  }
+
+  /* 3단계 타임라인 */
+  .stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;counter-reset:st;}
+  @media (max-width:760px){ .stages{grid-template-columns:1fr;} }
+  .stage-box{background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:12px;padding:16px;}
+  .stage-box .n{font-size:13px;font-weight:700;color:var(--accent);}
+  .stage-box ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--text-2);}
+
+  /* 무대 */
+  .sim{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:16px;align-items:start;}
+  @media (max-width:820px){ .sim{grid-template-columns:1fr;} }
+  .box-title{font-size:13px;font-weight:700;color:var(--text-3);margin-bottom:8px;}
+  .stack{display:grid;gap:6px;}
+  .layer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;}
+  .layer .nm{font:600 13px/1.5 var(--mono);}
+  .layer .sh{font:13px/1.5 var(--mono);color:var(--text-3);white-space:nowrap;}
+  .layer.in-model{border-left:3px solid color-mix(in srgb,var(--role-a) 60%,var(--border));}
+  .layer.on{border-color:var(--data);background:color-mix(in srgb,var(--data) 12%,var(--surface-2));}
+  .layer.on .sh{color:var(--data);font-weight:700;}
+  .layer .tag{grid-column:1 / -1;}
+  .model-label{font-size:13px;font-weight:700;color:var(--role-a);margin:4px 0 0;}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;min-width:0;}
+  .panel p{max-width:68ch;}
+  .tokens{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;}
+  .tok{display:flex;flex-direction:column;align-items:center;min-width:52px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:4px 8px;}
+  .tok .piece{font-weight:700;font-size:13px;}
+  .tok .id{font:13px/1.5 var(--mono);}
+  .tok .hx{font:13px/1.4 var(--mono);color:var(--text-3);}
+  .tok.merge .id{color:var(--role-a);}
+  .tok.new{border-color:var(--data);background:color-mix(in srgb,var(--data) 14%,var(--surface-2));}
+  .tok.new .piece{color:var(--data);}
+  .tok.tgt{border-color:color-mix(in srgb,var(--role-b) 55%,var(--border));}
+  .tok.tgt .piece{color:var(--role-b);}
+  .tok.pad{border-style:dashed;}
+  .tok.pick{border-color:var(--data);box-shadow:0 0 0 2px color-mix(in srgb,var(--data) 40%,transparent);}
+  .row-label{font-size:13px;color:var(--text-3);margin:10px 0 4px;}
+  .empty{color:var(--text-3);font-size:13px;}
+  .bytes{display:flex;flex-wrap:wrap;gap:8px;}
+  .ch{border:1px solid var(--border);border-radius:8px;padding:6px 8px;background:var(--surface-2);text-align:center;}
+  .ch .c{font-weight:700;}
+  .ch .b{font:13px/1.5 var(--mono);color:var(--text-2);}
+  .vec{font:13px/1.6 var(--mono);background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;}
+  .vec div{white-space:pre-wrap;}
+  .vec .k{color:var(--text-3);}
+  .mask-grid{display:inline-grid;gap:3px;font:13px/1.5 var(--mono);}
+  .mask-grid span{display:flex;align-items:center;justify-content:center;min-width:24px;padding:1px 3px;border-radius:4px;background:var(--surface-2);}
+  .mask-grid .ok{color:var(--role-a);}
+  .mask-grid .no{color:var(--warn);}
+  .mask-grid .hd{background:transparent;color:var(--text-3);}
+  .bars{display:grid;gap:8px;}
+  .bar-row{display:grid;grid-template-columns:110px minmax(0,1fr) 52px;gap:10px;align-items:center;font-size:13px;}
+  .bar-row .lbl{font-family:var(--mono);}
+  .bar-row .track{height:14px;background:var(--surface-2);border-radius:999px;overflow:hidden;}
+  .bar-row .fill{display:block;height:100%;background:var(--text-3);border-radius:999px;}
+  .bar-row.pick .fill{background:var(--data);}
+  .bar-row.pick .lbl{color:var(--data);font-weight:700;}
+  .bar-row .pct{font-family:var(--mono);text-align:right;}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;}
+  @media (max-width:760px){ .two{grid-template-columns:1fr;} }
+  .legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+  .pipe{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:13px/1.5 var(--mono);}
+  .pipe span{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:2px 8px;}
+  .pipe i{font-style:normal;color:var(--text-3);}
+  .kv{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px 10px;margin:0;}
+  .kv dt{font-size:13px;color:var(--text-3);font-weight:700;padding-top:2px;}
+  .kv dd{margin:0;}
+  .train-tag{font-size:13px;font-weight:700;}
+  .train-tag.frz{color:var(--text-3);}
+  .train-tag.lrn{color:var(--role-b);}
+  .jump{font-size:13px;padding:2px 10px;}
+
+  /* 목차 지도 */
+  .toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;}
+  .toc-col{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;}
+  .toc-col.a{border-color:color-mix(in srgb,var(--role-a) 55%,var(--border));}
+  .toc-h{font-size:13px;font-weight:700;color:var(--text-3);margin-bottom:4px;}
+  .toc-col.a .toc-h{color:var(--role-a);}
+  .toc a{text-decoration:none;}
+  .toc a:hover{text-decoration:underline;}
+
+  /* 개념 카드 */
+  .concept{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-top:20px;display:grid;gap:14px;scroll-margin-top:68px;}
+  .c-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .c-head h3{margin:0;font-size:24px;}
+  .c-num{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:700;}
+  .c-ana{border-left:4px solid var(--data);background:color-mix(in srgb,var(--data) 8%,var(--surface));border-radius:8px;padding:12px 14px;max-width:80ch;}
+  .c-def{border-left:4px solid var(--role-a);background:color-mix(in srgb,var(--role-a) 8%,var(--surface));border-radius:8px;padding:12px 14px;max-width:80ch;}
+  .c-ana>b:first-child,.c-def>b:first-child,.c-how>b:first-child{display:block;font-size:13px;color:var(--text-3);margin-bottom:4px;}
+  .c-how{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:14px;}
+  .c-how .vec,.c-how .ch,.c-how .stage-box,.c-how .stat{background:var(--surface);}
+  .c-how .table-wrap{background:var(--surface);}
+  .c-where{font-size:13px;color:var(--text-2);margin:0;padding:8px 12px;border:1px dashed var(--border);border-radius:8px;}
+  .concept .explain{margin:0;}
+  .hlrow{color:var(--data);font-weight:700;}
+
+  /* Transformer 원래 구조 */
+  .tf{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px;}
+  .tf-col{flex:1 1 220px;min-width:0;border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface);display:grid;gap:6px;}
+  .tf-col.a{border-color:color-mix(in srgb,var(--role-a) 55%,var(--border));}
+  .tf-h{font-weight:700;}
+  .tf-col.a .tf-h{color:var(--role-a);}
+  .tf-b{border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--surface-2);font-size:13px;}
+  .tf-b.dim{border-style:dashed;color:var(--text-3);}
+  .tf-cap{font-size:13px;color:var(--text-3);}
+  .tf-arrow{flex:0 0 auto;font-size:13px;color:var(--text-3);}
+
+  /* attention 손계산 */
+  .tog.on{border-color:var(--accent);color:var(--accent);}
+  .mats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;}
+  .mat-box{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;min-width:0;overflow-x:auto;}
+  table.mat td,table.mat th{white-space:nowrap;overflow-wrap:normal;}
+  .mat-box.skip{opacity:.7;}
+  table.mat{width:auto;font:13px/1.5 var(--mono);border-collapse:separate;border-spacing:3px;}
+  table.mat td,table.mat th{padding:2px 6px;border:0;text-align:right;}
+  table.mat td{background:var(--surface-2);border-radius:4px;}
+  table.mat th{background:transparent;color:var(--text-3);font-weight:400;}
+  table.mat td.inf{color:var(--warn);}
+  table.mat td.zero{color:var(--text-3);}
+  .attn-note{margin-top:12px;}
+
+  /* multi-head shape 흐름 */
+  .shape-flow{display:grid;gap:6px;margin-top:8px;}
+  .shape-flow>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .shape-flow .sf{font:700 13px/1.5 var(--mono);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:2px 8px;min-width:120px;}
+  .shape-flow i{font-style:normal;font-size:13px;color:var(--text-2);}
+
+  /* Transformer 클릭형 구조도 */
+  .tfm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;}
+  @media (max-width:640px){ .tfm{grid-template-columns:1fr;} }
+  .tfm-col{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface);display:grid;gap:6px;align-content:start;}
+  .tfm-col.dec{border-color:color-mix(in srgb,var(--role-a) 55%,var(--border));}
+  .tfm-h{font-weight:700;margin-bottom:2px;}
+  .tfm-col.dec .tfm-h{color:var(--role-a);}
+  .tfm-group{border:1px dashed var(--text-3);border-radius:8px;padding:8px;display:grid;gap:6px;}
+  .tfm-group-h{font-size:13px;font-weight:700;color:var(--text-3);}
+  .tfm-st{display:flex;gap:8px;align-items:baseline;text-align:left;width:100%;padding:8px 10px;font-size:14px;background:var(--surface-2);}
+  .tfm-st .n{font-weight:700;color:var(--text-3);flex:0 0 auto;}
+  .tfm-st .t{min-width:0;}
+  .tfm-st .s{display:block;font-size:13px;font-weight:400;color:var(--text-2);}
+  .tfm-st.gpt{border-left:4px solid var(--role-a);}
+  .tfm-st.nogpt{border-style:dashed;}
+  .tfm-st.on{border-color:var(--data);background:color-mix(in srgb,var(--data) 14%,var(--surface-2));}
+  .tfm-st.on .n{color:var(--data);}
+  .tfm-link{font-size:13px;color:var(--text-3);padding-left:4px;}
+  .tfm-detail{margin-top:12px;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--data);border-radius:8px;padding:14px 16px;}
+  .tfm-detail h4{margin:0 0 8px;font-size:17px;}
+  .tfm-detail .explain{grid-template-columns:96px 1fr;}
+  @media (max-width:520px){ .tfm-detail .explain{grid-template-columns:1fr;} }
+  .tfm-note{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <span class="topbar-title">StudyVisualization · LLM</span>
+    <button id="themeBtn" class="ghost" type="button"></button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section>
+    <div class="kicker">mini GPT 과제 · Day 1~8 전체</div>
+    <h1>LLM과 GPT 개념 지도: token부터 Transformer, 학습, 분류까지</h1>
+    <p class="lead">mini GPT 과제 전체(Day 1~8)에 나오는 개념 17개를 하나씩 설명한다. 개념마다 비유로 감을 잡고, 정확한 정의와 작은 숫자로 실제 동작을 본 뒤, 왜 그렇게 생겼는지와 과제의 어느 함수인지까지 연결한다. 마지막에는 한 문장이 모델 전체를 지나가는 과정을 단계별로 복습한다.</p>
+    <p class="callout small" style="margin-top:16px"><b>숫자 읽는 법.</b> token ID는 과제가 제공한 <code>data/nsmc_bpe_vocab_smoke.json</code>의 merge 규칙을 실제로 적용해 얻은 값이다. 모델 설정(vocab 300, emb 64, head 4개, 층 2개, context 32)은 <code>src/configs.py</code>의 <code>SMOKE_CONFIG</code>다. embedding 숫자, logits, 확률은 아직 학습한 모델이 없어서 <b>설명용 예시 값</b>이다.<br><b>코드 칸 읽는 법.</b> 제공 코드와 과제 문서에 이미 나온 코드는 그대로 적었다. 직접 구현할 TODO 함수는 과제의 AI 사용 규칙에 따라 정답 코드 대신 흐름과 shape만 주석으로 적었다.</p>
+  </section>
+
+  <section>
+    <h2>전체 지도: 이 페이지에서 배울 개념 17개</h2>
+    <p class="sec-desc">GPT는 "지금까지의 글을 보고 다음 조각 하나를 맞히는 기계"다. 아래 지도는 그 기계를 이루는 개념을 계산 순서대로 늘어놓은 것이다. 이름을 누르면 해당 설명으로 이동한다. 개념마다 <b>비유 → 정확한 정의 → 작은 숫자로 실제 동작 → 왜 / 안 하면 → 과제 위치 → 확인 질문</b> 순서로 설명한다.</p>
+    <div class="toc">
+      <div class="toc-col"><div class="toc-h">1부 · 언어 모델</div><a href="#c1">1 언어 모델과 LLM</a><a href="#c2">2 사전 학습과 미세 튜닝</a></div>
+      <div class="toc-col"><div class="toc-h">2부 · 입력</div><a href="#c3">3 token과 BPE</a><a href="#c4">4 embedding</a><a href="#c5">5 position embedding</a></div>
+      <div class="toc-col a"><div class="toc-h">3부 · Transformer</div><a href="#c6">6 Transformer 구조</a><a href="#c7">7 self-attention (Q·K·V)</a><a href="#c8">8 causal mask</a><a href="#c9">9 multi-head</a><a href="#c10">10 LayerNorm</a><a href="#c11">11 FeedForward·GELU</a><a href="#c12">12 shortcut과 Block</a></div>
+      <div class="toc-col"><div class="toc-h">4부 · 출력과 학습</div><a href="#c13">13 logits와 softmax</a><a href="#c14">14 cross entropy loss</a><a href="#c15">15 gradient와 학습 루프</a><a href="#c16">16 자기 회귀 생성</a></div>
+      <div class="toc-col"><div class="toc-h">5부 · 응용</div><a href="#c17">17 분류 미세 튜닝</a><a href="#review">전체 흐름 복습 ↓</a></div>
+    </div>
+  </section>
+
+  <!-- ===================== 1부 ===================== -->
+  <section>
+    <div class="kicker">1부</div>
+    <h2>언어 모델</h2>
+
+    <article class="concept" id="c1">
+      <header class="c-head"><span class="c-num">1</span><h3>언어 모델과 LLM</h3><span class="chip">교재 1.1·1.5·1.6</span></header>
+      <div class="c-ana"><b>비유</b> 책 수만 권을 읽으며 "이 문장 다음엔 무슨 말이 올까?"만 수십억 번 맞혀 본 사람. 문법을 따로 배우지 않아도, 다음 말을 잘 맞히려면 문법·사실·말투를 알아야 하므로 저절로 익힌다.</div>
+      <div class="c-def"><b>정의</b> <b>언어 모델</b>은 앞의 token들이 주어졌을 때 다음 token의 확률 분포 P(다음 | 앞)를 계산하는 모델이다. <b>LLM</b>(Large Language Model)은 이 일을 아주 많은 텍스트와 아주 많은 파라미터로 학습한 딥러닝 언어 모델이다. 분야로 보면 AI ⊃ 머신러닝(데이터에서 규칙을 배움) ⊃ 딥러닝(층이 여러 개인 신경망) ⊃ LLM이다.</div>
+      <div class="c-how"><b>실제 동작 · "대규모"의 두 뜻</b>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin-top:8px">
+          <div class="stat"><div class="v">175B</div><div class="l">GPT-3 파라미터 (학습으로 바뀌는 숫자 1,750억 개)</div></div>
+          <div class="stat"><div class="v">300B</div><div class="l">GPT-3가 학습한 token 수 (3,000억)</div></div>
+          <div class="stat"><div class="v">140,160</div><div class="l">우리 Smoke 모델 파라미터</div></div>
+        </div>
+        <div class="table-wrap" style="margin-top:12px"><table>
+          <tr><th>GPT-3 학습 데이터 (논문 표 2.2)</th><th>token 수</th><th>학습 비중</th></tr>
+          <tr><td>Common Crawl (걸러낸 웹 문서)</td><td>4,100억</td><td>60%</td></tr>
+          <tr><td>WebText2</td><td>190억</td><td>22%</td></tr>
+          <tr><td>Books1 / Books2</td><td>120억 / 550억</td><td>8% / 8%</td></tr>
+          <tr><td>Wikipedia</td><td>30억</td><td>3%</td></tr>
+        </table></div>
+        <p class="small muted" style="margin-top:8px">질 좋은 데이터는 여러 번, Common Crawl은 절반도 안 되게 읽었다. 이만한 학습은 비용이 매우 커서 보통은 이미 학습된 모델을 가져다 쓴다.</p>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>사람이 언어 규칙을 전부 적는 것은 불가능하다. "다음 token 맞히기"라는 단순한 문제를 엄청 많이 풀게 하면 규칙이 가중치 안에 쌓인다. 그 결과 따로 가르치지 않은 번역·요약도 하는 <b>창발적 능력</b>이 나타난다 (GPT-3는 예시 몇 개만 보고 새 작업을 하는 few-shot 능력을 보였다).</dd>
+        <dt class="ifnot">오해</dt><dd>우리 모델은 GPT-3보다 약 125만 배 작다. 생성 문장이 어색해도 과제 실패가 아니다. 목표는 구조와 원리를 이해하는 것이다.</dd>
+      </dl>
+      <p class="c-where">과제에서: 모델 전체가 이 정의를 구현한다. 하는 일(번역·요약·질의응답·생성·분류) 중 이 과제는 생성(Day 7)과 분류(Day 8)를 한다.</p>
+      <details class="quiz"><summary>확인: "대규모"는 무엇과 무엇이 크다는 뜻인가?</summary><p>파라미터 수(모델 크기)와 학습 데이터 양(token 수)이다.</p></details>
+    </article>
+
+    <article class="concept" id="c2">
+      <header class="c-head"><span class="c-num">2</span><h3>자기 지도 학습, 사전 학습과 미세 튜닝</h3><span class="chip">교재 1.3·1.7</span></header>
+      <div class="c-ana"><b>비유</b> 아무 글이나 뒷부분을 가리면 그대로 빈칸 문제가 되고, 가린 부분이 정답이다. 이렇게 스스로 만든 문제집으로 언어를 익히고(사전 학습), 그다음 "리뷰 판정" 업무만 짧게 교육한다(미세 튜닝).</div>
+      <div class="c-def"><b>정의</b> <b>자기 지도 학습</b>은 사람이 레이블을 달지 않고 데이터 자신에서 정답을 만들어 지도 학습처럼 loss를 계산하는 방식이다. GPT의 정답은 "바로 다음 token"이다. <b>사전 학습</b>은 레이블 없는 대량 텍스트로 다음 token 예측을 학습해 파운데이션 모델(backbone)을 만드는 단계, <b>미세 튜닝</b>은 레이블 있는 작은 데이터로 특정 작업에 맞추는 단계다.</div>
+      <div class="c-how"><b>실제 동작 · 3단계 계획</b>
+        <div class="stages" style="margin-top:8px">
+          <div class="stage-box"><div class="n">1 · Day 2~7</div><h3>구현</h3><p class="small">BPE, Dataset, Attention, Block, GPTModel, 생성</p></div>
+          <div class="stage-box"><div class="n">2 · Day 7~8</div><h3>사전 학습</h3><p class="small">레이블 <b>없는</b> <code>nsmc_lm_train.txt</code> → 다음 token 예측</p></div>
+          <div class="stage-box"><div class="n">3 · Day 8</div><h3>미세 튜닝</h3><p class="small">레이블 <b>있는</b> <code>nsmc_sentiment_*.jsonl</code> (부정 0 / 긍정 1)</p></div>
+        </div>
+        <p class="small" style="margin-top:8px">미세 튜닝은 두 종류다. <b>분류</b> 미세 튜닝(정해진 class 중 고르기, 이 과제)과 <b>지시</b> 미세 튜닝(지시문·답 쌍으로 챗봇처럼 답하게 하기).</p>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>레이블 달린 데이터는 비싸고 적지만, 레이블 없는 텍스트는 거의 무한하다. 다음 token을 정답으로 쓰면 그걸 전부 학습에 쓸 수 있다. 언어 이해는 모든 작업에 공통이라 한 번 크게 배워 두면 작업마다 작은 데이터로 맞출 수 있다.</dd>
+        <dt class="ifnot">비교</dt><dd>비지도 학습도 레이블을 안 달지만 정답과 비교하는 loss가 없다(예: 묶기). 자기 지도 학습은 정답을 만들어 loss를 계산한다.</dd>
+      </dl>
+      <p class="c-where">과제에서: Day 3 Dataset이 정답(target)을 만들고, Day 7에서 사전 학습, Day 8에서 분류 미세 튜닝을 한다.</p>
+      <details class="quiz"><summary>확인: 레이블 없는 텍스트만으로 사전 학습할 수 있는 이유는?</summary><p>바로 다음 token이 정답이라, 입력을 한 칸 밀면 정답 목록이 저절로 생기기 때문이다.</p></details>
+    </article>
+  </section>
+
+  <!-- ===================== 2부 ===================== -->
+  <section>
+    <div class="kicker">2부</div>
+    <h2>입력: 글을 숫자 벡터로</h2>
+
+    <article class="concept" id="c3">
+      <header class="c-head"><span class="c-num">3</span><h3>token과 byte-level BPE</h3><span class="chip a">Day 2 · src/bpe.py</span></header>
+      <div class="c-ana"><b>비유</b> 레고 블록. 문장을 자주 쓰는 조각으로 쪼개고 조각마다 번호표를 붙인다. 자주 나오는 덩어리는 큰 블록 하나, 드문 글자는 작은 블록 여러 개가 된다.</div>
+      <div class="c-def"><b>정의</b> <b>token</b>은 텍스트를 쪼갠 조각에 붙인 정수 ID다(일상의 "토큰"과 다르다). <b>byte-level BPE</b>는 글을 UTF-8 byte(0~255)로 바꾼 뒤, 학습 데이터에서 <b>가장 자주 이웃한 쌍</b>을 새 token으로 합치는 일을 목표 크기까지 반복해 vocabulary를 만든다. 합친 순서(merges)를 기록해 두고 encode 때 같은 순서로 적용한다.</div>
+      <div class="c-how"><b>실제 동작 ① · 과제 문서의 손계산 예 "aaabdaaabac"</b> (a=101, b=102, c=103, d=104)
+        <div class="table-wrap" style="margin-top:8px"><table>
+          <tr><th>반복</th><th>가장 잦은 쌍</th><th>새 token</th></tr>
+          <tr><td>1</td><td>(a, a) 4회</td><td>260 = "aa"</td></tr>
+          <tr><td>2</td><td>(260, a)와 (a, b)가 2회로 동률 → ID가 작은 (a, b)</td><td>261 = "ab"</td></tr>
+          <tr><td>3</td><td>(260, 261) 2회</td><td>262 = "aaab"</td></tr>
+          <tr><td>4</td><td>남은 쌍이 모두 1회 → 중단</td><td></td></tr>
+        </table></div>
+        <p style="margin-top:8px">encode("aaabdaaabac") = <code>[262, 104, 262, 101, 103]</code></p>
+        <b>실제 동작 ② · 제공된 Smoke vocabulary로 "이 영화 정말"</b>
+        <div class="bytes" style="margin-top:8px"><div class="ch"><div class="c">이</div><div class="b">EC 9D B4</div></div><div class="ch"><div class="c">␣</div><div class="b">20</div></div><div class="ch"><div class="c">영</div><div class="b">EC 98 81</div></div><div class="ch"><div class="c">화</div><div class="b">ED 99 94</div></div><div class="ch"><div class="c">␣</div><div class="b">20</div></div><div class="ch"><div class="c">정</div><div class="b">EC A0 95</div></div><div class="ch"><div class="c">말</div><div class="b">EB A7 90</div></div></div>
+        <p style="margin-top:8px">17 byte → byte + 4 → merge 적용 → <code>[268, 260, 295, 260, 164, 153, 278, 148]</code> 8 token. "영"의 3 byte가 260과 295에 나뉘어 들어간다. <b>token 경계 ≠ 글자 경계</b>라서 decode는 byte를 다 이은 뒤 마지막에 한 번만 UTF-8로 해석한다.</p>
+        <div class="table-wrap"><table><tr><th>ID</th><th>뜻</th></tr><tr><td><code>0~3</code></td><td>특수 token &lt;pad&gt; &lt;unk&gt; &lt;bos&gt; &lt;eos&gt;</td></tr><tr><td><code>4~259</code></td><td>byte 0~255 (byte 값 + 4)</td></tr><tr><td><code>260~</code></td><td>merge token (학습 순서 = ID 순서)</td></tr></table></div>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>신경망은 숫자만 계산한다. byte에서 시작하면 어떤 글자든 표현되어 &lt;unk&gt;(모름)가 거의 필요 없고, 자주 붙는 쌍을 합치면 같은 글을 더 적은 token으로 표현해 context 안에 더 많은 글이 들어간다.</dd>
+        <dt class="ifnot">안 하면</dt><dd>단어 단위로 자르면 신조어·오타·"ㅋㅋㅋㅋ"를 표현 못 한다. byte 그대로 쓰면 한글 문장이 약 3배 길어진다.</dd>
+      </dl>
+      <p class="c-where">과제에서: <code>get_pair_counts</code>(쌍 빈도 세기), <code>merge_pair</code>(겹치지 않게 합치기), <code>train</code>의 병합 루프를 구현한다.</p>
+      <details class="quiz"><summary>확인: merge_pair([5, 5, 5], (5, 5), 99)의 결과는? 왜?</summary><p>[99, 5]. 왼쪽부터 겹치지 않게 합치므로 첫 두 5가 99가 되고, 남은 5는 짝이 없다.</p></details>
+    </article>
+
+    <article class="concept" id="c4">
+      <header class="c-head"><span class="c-num">4</span><h3>token embedding</h3><span class="chip a">Day 3·7</span></header>
+      <div class="c-ana"><b>비유</b> token마다 붙은 성격 카드. 처음엔 아무렇게나 적혀 있지만, 학습하면서 "영화"와 "드라마" 카드는 비슷한 내용으로 고쳐진다.</div>
+      <div class="c-def"><b>정의</b> <code>nn.Embedding(V, C)</code>는 V행 × C열짜리 <b>학습 가능한 표</b>다. token ID를 행 번호로 써서 그 행(숫자 C개 = 벡터)을 꺼낸다. 이는 one-hot 벡터(ID 자리만 1)에 표를 곱한 것과 같은 결과를 더 빠르게 얻는 방법이다.</div>
+      <div class="c-how"><b>실제 동작 · V=4, C=3인 작은 표</b> (숫자는 예시)
+        <div class="two" style="margin-top:8px"><div class="vec"><div><span class="k">행 0:</span> [ 0.1, -0.3,  0.8]</div><div><span class="k">행 1:</span> [ 0.5,  0.2, -0.1]</div><div class="hlrow"><span class="k">행 2:</span> [-0.4,  0.9,  0.3]  ← ID 2</div><div><span class="k">행 3:</span> [ 0.0,  0.6, -0.7]</div></div>
+        <div><p>입력 ID <code>[2, 0]</code> → <code>[[-0.4, 0.9, 0.3], [0.1, -0.3, 0.8]]</code>. shape (2,) → (2, 3).</p><p class="small muted">Smoke 설정은 300 × 64 표라서 (1, 8) → (1, 8, 64)가 된다. 표의 19,200개 숫자가 모두 파라미터다.</p></div></div>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>ID 268과 269는 번호만 가까울 뿐 의미가 가깝지 않다. 여러 숫자로 된 벡터로 바꾸면 "비슷한 의미 = 가까운 벡터"를 학습할 수 있고, 뒤의 행렬 계산에 바로 넣을 수 있다.</dd>
+        <dt class="ifnot">안 하면</dt><dd>ID 숫자를 그대로 쓰면 "295는 148의 두 배" 같은 의미 없는 크기 관계가 계산에 섞인다.</dd>
+      </dl>
+      <p class="c-where">과제에서: Day 3 노트북에서 직접 만들어 보고, Day 7 <code>GPTModel.forward</code>의 첫 단계로 쓴다 (<code>tok_emb</code>).</p>
+      <details class="quiz"><summary>확인: Embedding(300, 64)에 shape (4, 32) 입력을 넣으면 출력 shape는?</summary><p>(4, 32, 64). 각 ID가 64개 숫자로 바뀌어 마지막에 축 하나가 붙는다.</p></details>
+    </article>
+
+    <article class="concept" id="c5">
+      <header class="c-head"><span class="c-num">5</span><h3>position embedding</h3><span class="chip a">Day 3·7</span></header>
+      <div class="c-ana"><b>비유</b> 좌석 번호표. 같은 사람이라도 1번 좌석에 앉았는지 3번 좌석에 앉았는지를 카드에 함께 적어 둔다.</div>
+      <div class="c-def"><b>정의</b> 위치 0, 1, …, T−1에 대해 각각 학습 가능한 벡터를 두는 표 <code>nn.Embedding(context_length, C)</code>다. token embedding에 <b>더해서</b> "무슨 token인가 + 어디 있는가"를 한 벡터에 담는다. 표 크기가 context_length이므로 그보다 긴 입력은 넣을 수 없다.</div>
+      <div class="c-how"><b>실제 동작</b>
+        <div class="vec" style="margin-top:8px"><div><span class="k">위치 1:</span> tok_emb[260] + pos_emb[1]</div><div><span class="k">위치 3:</span> tok_emb[260] + pos_emb[3]   ← 같은 token, 다른 벡터</div></div>
+        <p style="margin-top:8px">shape: (1, 8, 64) + (8, 64) → (1, 8, 64). 위치 벡터는 batch 축으로 자동 복사된다 (broadcasting).</p>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>뒤에 나올 attention은 token끼리 점수를 비교할 뿐 순서를 모른다. 위치 정보를 직접 넣어 줘야 한다.</dd>
+        <dt class="ifnot">안 하면</dt><dd>"영화가 좋다"와 "좋다가 영화"가 모델 입장에서 같은 입력이 된다.</dd>
+      </dl>
+      <p class="c-where">과제에서: <code>pos_emb</code>. 위치 번호는 입력과 같은 device에 만든다. 생성할 때 입력을 context_length만큼 자르는 이유가 이 표 크기다.</p>
+      <details class="quiz"><summary>확인: Smoke 모델에 33번째 token을 넣으면 왜 문제가 되나?</summary><p>pos_emb 표가 32행(위치 0~31)뿐이라 위치 32의 벡터가 없다.</p></details>
+    </article>
+  </section>
+
+  <!-- ===================== 3부 ===================== -->
+  <section>
+    <div class="kicker">3부</div>
+    <h2>Transformer: 모델의 몸통</h2>
+    <p class="sec-desc">GPT의 계산 대부분은 TransformerBlock 안에서 일어난다. 먼저 원래 Transformer가 어떻게 생겼는지 보고, Block 안의 부품을 하나씩 뜯어본다.</p>
+
+    <article class="concept" id="c6">
+      <header class="c-head"><span class="c-num">6</span><h3>Transformer 구조: 단계별 작업과 BERT vs GPT</h3><span class="chip">교재 1.4</span></header>
+      <div class="c-ana"><b>비유</b> 통역사 두 명. 인코더는 원문 전체를 읽고 뜻을 정리하는 사람, 디코더는 그 정리와 자기가 지금까지 쓴 번역문을 보며 한 단어씩 써 나가는 사람이다.</div>
+      <div class="c-def"><b>정의</b> <b>Transformer</b>는 self-attention을 핵심으로 하는 신경망 구조다 (Vaswani et al., 2017). 원래는 번역용으로 <b>인코더</b>(입력 문장을 양방향 attention으로 이해)와 <b>디코더</b>(앞쪽만 보는 masked attention + 인코더 결과를 참고하는 cross-attention으로 한 token씩 생성) 두 부분이었다. BERT는 인코더만, GPT는 디코더만(cross-attention 없이) 떼어 쓴다.</div>
+      <div class="c-how"><b>실제 동작 · 원래 구조를 단계별로 (한→영 번역 예, 원 논문 기준)</b>
+        <p class="small" style="margin:0 0 12px">칸을 누르면 아래에 그 단계가 하는 작업이 열린다. 이전 / 다음으로 ①부터 ⑬까지 순서대로 볼 수도 있다. 왼쪽에 파란 띠가 있는 칸은 GPT가 쓰는 단계, 인코더 쪽 칸은 BERT가 쓰는 단계, 점선 칸(⑩)은 둘 다 쓰지 않는 단계다.</p>
+        <div class="tfm" id="tfMap"></div>
+        <div class="controls" style="margin-top:12px">
+          <button type="button" id="tfPrev">◀ 이전 단계</button>
+          <button type="button" id="tfNext">다음 단계 ▶</button>
+          <span class="step-count" id="tfCount"></span>
+        </div>
+        <div class="tfm-detail" id="tfDetail" aria-live="polite"></div>
+
+        <div class="box-title" style="margin-top:20px">학습 때와 생성 때 디코더 입력(⑦)이 다르다</div>
+        <div class="two">
+          <div class="tfm-note"><b>학습 때 (teacher forcing)</b><p class="small" style="margin:4px 0 0">정답 번역 "&lt;bos&gt; I watched a movie"를 <b>한 번에</b> 넣는다. ⑨의 mask 덕분에 위치마다 앞쪽만 보므로, 모든 위치의 "다음 단어"를 동시에 학습한다. 과제 Day 3의 input / target 한 칸 shift와 같은 원리다.</p></div>
+          <div class="tfm-note"><b>생성 때 (자기 회귀)</b><p class="small" style="margin:4px 0 0">정답이 없으니 "&lt;bos&gt;"에서 시작해 ⑬처럼 자기가 고른 단어를 하나씩 붙여 가며 반복한다. 원래 번역 모델은 &lt;eos&gt;가 나오면 멈춘다. <b>우리 과제는 다르다</b>: 사전 학습 텍스트가 리뷰를 줄바꿈으로 이어 붙인 것이라 &lt;eos&gt;를 배운 적이 없고, 정한 개수(max_new_tokens)를 채우면 끝난다.</p></div>
+        </div>
+
+        <div class="box-title" style="margin-top:20px">BERT와 GPT는 여기서 무엇을 떼어 썼나</div>
+        <div class="table-wrap"><table>
+          <tr><th></th><th>원래 Transformer</th><th>BERT</th><th>GPT (우리 과제)</th></tr>
+          <tr><td>쓰는 부분</td><td>인코더 + 디코더</td><td><b>인코더만</b></td><td><b>디코더만</b></td></tr>
+          <tr><td>self-attention</td><td>인코더 양방향, 디코더 masked</td><td>양방향</td><td>masked (causal)</td></tr>
+          <tr><td>cross-attention ⑩</td><td>있음</td><td>없음</td><td><b>없음</b> (참고할 원문이 없다)</td></tr>
+          <tr><td>위치 정보</td><td>sin·cos로 계산한 고정값</td><td>학습되는 표</td><td>학습되는 표 (<code>pos_emb</code>)</td></tr>
+          <tr><td>Norm 위치</td><td>더한 <b>뒤</b> (post-LN): Norm(x + f(x))</td><td>post-LN</td><td>더하기 <b>전</b> (pre-LN): x + f(Norm(x))</td></tr>
+          <tr><td>블록 수 · 벡터 크기</td><td>6 · 512</td><td>—</td><td>Smoke 2 · 64 / GPT-3 96 · 12,288</td></tr>
+          <tr><td>잘하는 일</td><td>번역</td><td>이해 · 분류</td><td>생성 (출력층을 바꾸면 분류도)</td></tr>
+        </table></div>
+        <div class="two" style="margin-top:16px">
+          <div><div class="box-title">BERT: 앞뒤 모두 본다</div><div id="maskBert"></div><p class="small" style="margin-top:8px">가린 단어 맞히기로 학습 → 이해·분류에 강함</p></div>
+          <div><div class="box-title">GPT: 자기와 앞쪽만 본다</div><div id="maskGpt"></div><p class="small" style="margin-top:8px">다음 token 맞히기로 학습 → 생성에 강함</p></div>
+        </div>
+        <p class="small muted">행 = 지금 위치, 열 = 참고할 위치. ○ 볼 수 있음, × 가림.</p>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>Transformer 이전의 RNN은 token을 하나씩 순서대로 처리해 느리고 먼 token의 정보가 흐려졌다. attention은 모든 위치 쌍을 한 번에 행렬 곱으로 계산해 병렬로 빠르고, 먼 token도 바로 참고한다.</dd>
+        <dt class="ifnot">구분</dt><dd>GPT도 분류를 할 수 있다. 출력층만 바꾸면 된다 (17번).</dd>
+      </dl>
+      <p class="c-where">과제에서: 우리 GPT는 디코더 Block을 Smoke 2개, Basic 4개 쌓는다 (GPT-3는 96개).</p>
+      <details class="quiz"><summary>확인: GPT가 디코더에서 빼고 쓰는 부품은? 왜 필요 없나?</summary><p>cross-attention이다. 참고할 인코더(원문)가 없고, 자기가 쓴 앞쪽 글만 보고 이어 쓰기 때문이다.</p></details>
+    </article>
+
+    <article class="concept" id="c7">
+      <header class="c-head"><span class="c-num">7</span><h3>self-attention: Query · Key · Value</h3><span class="chip a">Day 4 · attention_practice.py</span></header>
+      <div class="c-ana"><b>비유</b> 도서관 검색. 각 token은 <b>질문(Query)</b>을 하나 들고, 모든 책에는 <b>제목표(Key)</b>와 <b>내용(Value)</b>이 있다. 질문과 제목표가 잘 맞을수록 그 책 내용을 많이 가져와 섞는다. "정말"은 "영화" 책을 많이 참고하게 된다.</div>
+      <div class="c-def"><b>정의</b> 입력 x에 세 가지 학습 가능한 Linear를 곱해 Q, K, V를 만든다 (각 (B, T, D)). 그다음:<br>① 점수 <code>S = Q · Kᵀ</code> → (B, T, T). S[i][j]는 "위치 i가 위치 j를 얼마나 참고할지"의 날 점수다.<br>② <code>√D</code>로 나눈다 (scaling).<br>③ 행마다 softmax → attention weight (행 합 = 1).<br>④ <code>weight · V</code> → context vector (B, T, D). 위치마다 다른 token들의 Value를 비율대로 섞은 결과다.</div>
+      <div class="c-how"><b>실제 동작 · T=3, D=2 손계산</b> (과제 문서 Day 4가 권하는 크기. 브라우저에서 실제로 계산한다)
+        <div class="row" style="gap:8px;margin:8px 0 12px">
+          <button type="button" id="attnScale" class="tog on" aria-pressed="true">√D로 나누기: 켬</button>
+          <button type="button" id="attnMask" class="tog on" aria-pressed="true">causal mask: 켬</button>
+        </div>
+        <div id="attnView"></div>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>다음 token을 맞히려면 앞의 어떤 token이 중요한지를 <b>입력마다 다르게</b> 골라야 한다. 고정된 가중치로는 불가능하고, Q·K 점수가 그 선택을 입력에 따라 계산해 준다. Q와 K를 따로 두는 이유는 "찾는 쪽"과 "찾아지는 쪽"의 역할이 다르기 때문이다.</dd>
+        <dt class="ifnot">√D를 빼면</dt><dd>D가 커질수록 점수 크기가 커져 softmax가 한 칸에 몰린다(위 버튼으로 비교). 예: 점수 [20, 10, 1]의 softmax는 거의 [1, 0, 0]이 되어 gradient가 거의 0이 되고 학습이 멈춘다.</dd>
+      </dl>
+      <p class="c-where">과제에서: Day 4 <code>scaled_dot_product_attention(queries, keys, values, mask, dropout)</code>이 ①~④를 하고 (context_vec, attn_weights)를 반환한다. Day 5에서 (B, H, T, D) 입력으로 그대로 재사용하므로 축은 −1, −2처럼 뒤에서부터 지정한다.</p>
+      <details class="quiz"><summary>확인: attention score의 (i, j)는 무엇을 뜻하나?</summary><p>위치 i의 Query와 위치 j의 Key가 얼마나 잘 맞는지, 즉 i가 j를 얼마나 참고할지의 softmax 전 점수다.</p></details>
+    </article>
+
+    <article class="concept" id="c8">
+      <header class="c-head"><span class="c-num">8</span><h3>causal mask</h3><span class="chip a">Day 4·5</span></header>
+      <div class="c-ana"><b>비유</b> 시험 중 뒷장을 못 넘기게 테이프로 붙여 둔 시험지. 지금까지 푼 문제만 다시 볼 수 있다.</div>
+      <div class="c-def"><b>정의</b> 점수 행렬에서 <b>미래 위치(j &gt; i)</b>를 softmax <b>전에</b> −∞로 채우는 장치다. e<sup>−∞</sup> = 0이므로 그 칸의 weight가 정확히 0이 된다. <code>torch.triu(..., diagonal=1)</code>로 대각선 위쪽만 True인 bool mask를 만든다. 대각선(자기 자신)은 가리지 않는다.</div>
+      <div class="c-how"><b>실제 동작</b> 위 7번에서 mask를 켜고 끄며 weight 행렬을 비교해 보자. 켜면 1행은 [1, 0, 0]이 된다. 첫 token은 자기 자신만 볼 수 있기 때문이다.
+        <div class="pipe" style="margin-top:8px"><span>점수</span><i>→</i><span>미래 칸 = −∞</span><i>→</i><span>softmax</span><i>→</i><span>미래 weight = 0</span></div>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>학습 때 미래를 볼 수 있으면 정답(다음 token)을 그대로 베낀다. 생성 때는 미래가 아직 없으므로, 학습도 같은 조건으로 해야 한다.</dd>
+        <dt class="ifnot">안 하면</dt><dd>학습 loss는 0에 가깝게 떨어지지만 생성은 엉망이 된다. 또 softmax 뒤에 0을 곱해 가리면 남은 칸의 합이 1이 아니게 된다. 그래서 softmax 전에 −∞로 가린다. 대각선까지 가리면 첫 행이 전부 −∞라 softmax가 NaN이 된다.</dd>
+      </dl>
+      <p class="c-where">과제에서: Day 4 함수의 mask 인자, Day 5 <code>self.mask.bool()[:T, :T]</code> (생성자가 등록한 buffer를 입력 길이만큼 자른다).</p>
+      <details class="quiz"><summary>확인: "미래 token을 바꿔도 과거 출력이 변하지 않는다"는 테스트는 무엇을 보장하나?</summary><p>mask가 제대로 걸려 각 위치의 출력이 자기와 앞쪽 token에만 의존한다는 것, 즉 커닝이 없다는 것이다.</p></details>
+    </article>
+
+    <article class="concept" id="c9">
+      <header class="c-head"><span class="c-num">9</span><h3>multi-head attention</h3><span class="chip a">Day 5 · attention.py</span></header>
+      <div class="c-ana"><b>비유</b> 같은 문장을 네 명이 각자 다른 관점(누가 주어인가, 어떤 감정인가, 바로 앞 글자는 뭔가 …)으로 읽고, 메모를 합쳐 하나로 정리한다.</div>
+      <div class="c-def"><b>정의</b> d_out 차원을 H개 head로 나눠(head_dim D = d_out / H) 각 head가 <b>따로</b> attention을 계산한 뒤 이어 붙이고, <code>out_proj</code>(Linear)로 섞는다. head 축을 batch처럼 앞에 두면 Day 4 함수 한 번으로 모든 head를 동시에 계산한다.</div>
+      <div class="c-how"><b>실제 동작 · Smoke (d_out 64, head 4개 → 16차원씩)</b>
+        <div class="shape-flow">
+          <div><span class="sf">(1, 8, 64)</span><i>Q, K, V</i></div>
+          <div><span class="sf">(1, 8, 4, 16)</span><i>마지막 축을 (H, D)로 나눔</i></div>
+          <div><span class="sf">(1, 4, 8, 16)</span><i>head 축을 앞으로 (transpose)</i></div>
+          <div><span class="sf">(1, 4, 8, 8)</span><i>head마다 weight</i></div>
+          <div><span class="sf">(1, 4, 8, 16)</span><i>head마다 context</i></div>
+          <div><span class="sf">(1, 8, 64)</span><i>다시 합침 → out_proj</i></div>
+        </div>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>head 하나는 행마다 weight 분포가 하나뿐이라 한 가지 관계만 강하게 볼 수 있다. 여러 head는 서로 다른 관계를 동시에 학습한다. 계산량은 64차원 한 번과 거의 같다.</dd>
+        <dt class="ifnot">흔한 실수</dt><dd>(1, 8, 64)를 곧바로 (1, 4, 8, 16)으로 view하면 shape는 맞지만 서로 다른 token의 숫자가 한 head에 섞인다. 반드시 마지막 축을 (H, D)로 나눈 뒤 head 축을 옮긴다. transpose는 메모리를 옮기지 않고 읽는 순서만 바꾸므로, 다시 view하기 전에 contiguous()로 메모리를 이어 붙여야 한다.</dd>
+      </dl>
+      <p class="c-where">과제에서: Day 5 <code>MultiHeadAttention.forward</code>. 생성자(W_query, W_key, W_value, out_proj, mask buffer)는 제공된다. d_out % num_heads == 0이어야 한다.</p>
+      <details class="quiz"><summary>확인: head마다 Day 4 함수를 반복 호출하지 않아도 되는 이유는?</summary><p>head 축을 앞으로 옮겨 (B, H, T, D)로 만들면, 함수가 마지막 두 축만 쓰므로 앞의 B, H 축은 batch처럼 한 번에 처리된다.</p></details>
+    </article>
+
+    <article class="concept" id="c10">
+      <header class="c-head"><span class="c-num">10</span><h3>LayerNorm</h3><span class="chip a">Day 6 · model.py</span></header>
+      <div class="c-ana"><b>비유</b> 시험 점수를 반 평균 0, 표준편차 1로 바꾸는 표준점수. 원점수 크기가 반마다 달라도 같은 기준으로 비교할 수 있다.</div>
+      <div class="c-def"><b>정의</b> token 하나의 <b>feature 64개</b>(마지막 축)를 묶어 평균과 분산을 구하고 <code>(x − 평균) / √(분산 + eps)</code>로 정규화한 뒤, 학습 가능한 <code>scale</code>을 곱하고 <code>shift</code>를 더한다. 분산은 n으로 나누는 편향 분산(unbiased=False)이다.</div>
+      <div class="c-how"><b>실제 동작 · feature 4개 [2, 4, 6, 8]</b>
+        <div class="vec" style="margin-top:8px"><div><span class="k">평균 =</span> 5,  <span class="k">분산 =</span> (9+1+1+9)/4 = 5,  <span class="k">표준편차 ≈</span> 2.236</div><div><span class="k">결과 ≈</span> [-1.342, -0.447, 0.447, 1.342]   <span class="k">(scale=1, shift=0일 때)</span></div></div>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>층을 지날수록 값 크기가 커지거나 작아지면 학습이 불안정해진다. 매 층 입력을 같은 범위로 맞추면 학습이 빠르고 안정적이다. 문장 길이나 batch와 상관없이 token마다 따로 계산한다.</dd>
+        <dt class="ifnot">안 하면</dt><dd>값이 폭주하거나 0으로 줄어 gradient가 망가진다. scale·shift가 없으면 모델이 "정규화를 약하게 하고 싶은" 경우를 표현하지 못한다.</dd>
+      </dl>
+      <p class="c-where">과제에서: Day 6 <code>LayerNorm.forward</code>. Block 안에 norm1·norm2 두 개, 맨 끝에 final_norm이 있다.</p>
+      <details class="quiz"><summary>확인: LayerNorm은 어떤 값들을 묶어 평균을 내나?</summary><p>token 하나의 feature들(마지막 축 emb_dim개)이다. 다른 token이나 다른 문장과는 섞지 않는다.</p></details>
+    </article>
+
+    <article class="concept" id="c11">
+      <header class="c-head"><span class="c-num">11</span><h3>FeedForward와 GELU</h3><span class="chip a">Day 6 · model.py</span></header>
+      <div class="c-ana"><b>비유</b> attention이 회의에서 남의 의견을 모아 오는 시간이라면, FeedForward는 각자 자리로 돌아가 모은 메모를 혼자 정리하는 시간이다.</div>
+      <div class="c-def"><b>정의</b> token <b>하나씩 따로</b> <code>Linear(64 → 256) → GELU → Linear(256 → 64)</code>를 적용한다. 4배로 넓혀 여러 특징을 만든 뒤 다시 줄인다. GELU는 음수 입력을 0 근처로 부드럽게 눌러 주는 비선형 함수다 (ReLU의 매끄러운 버전).</div>
+      <div class="c-how"><b>실제 동작 · 비선형이 꼭 필요한 이유</b>
+        <div class="vec" style="margin-top:8px"><div><span class="k">GELU 없이:</span> W₂(W₁x) = (W₂W₁)x  → Linear 하나와 같다</div><div><span class="k">GELU 있음:</span> W₂·GELU(W₁x)  → 곡선 관계도 표현 가능</div></div>
+        <p class="small muted" style="margin-top:8px">shape: (1, 8, 64) → (1, 8, 256) → (1, 8, 64). 위치끼리는 섞지 않는다.</p>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>attention은 가중 평균이라 본질적으로 선형 섞기다. 모은 정보를 복잡하게 가공하는 일은 비선형이 있는 FeedForward가 맡는다. 파라미터도 Block 안에서 가장 많다 (Smoke Block당 33,088개).</dd>
+        <dt class="ifnot">안 하면</dt><dd>층을 아무리 쌓아도 전체가 직선 계산 하나로 합쳐져 표현력이 늘지 않는다.</dd>
+      </dl>
+      <p class="c-where">과제에서: Day 6 <code>FeedForward.__init__</code>의 <code>self.layers</code>를 구성한다. GELU는 제공된다(교재 4.3 tanh 근사식).</p>
+      <details class="quiz"><summary>확인: attention과 FeedForward 중 token 사이 정보를 섞는 것은?</summary><p>attention이다. FeedForward는 위치마다 따로 계산한다.</p></details>
+    </article>
+
+    <article class="concept" id="c12">
+      <header class="c-head"><span class="c-num">12</span><h3>shortcut(residual)과 TransformerBlock</h3><span class="chip a">Day 6 · model.py</span></header>
+      <div class="c-ana"><b>비유</b> 원본 문서에 수정 메모를 덧붙이는 방식. 원본을 지우고 새로 쓰는 대신 "원본 + 고칠 점"을 더하니, 수정이 틀려도 원본은 남는다.</div>
+      <div class="c-def"><b>정의</b> <b>shortcut</b>은 층의 입력을 출력에 그대로 더하는 연결 <code>x + f(x)</code>다. <b>TransformerBlock</b>은 이 부품들을 pre-LN 순서로 묶은 단위다. 정규화를 먼저 하고(pre-LN), 결과를 shortcut으로 더한다.</div>
+      <div class="c-how"><b>실제 동작 · Block 하나 (과제 문서 7.6절)</b>
+        <div class="pipe" style="margin-top:8px"><span>x</span><i>→</i><span>norm1</span><i>→</i><span>attention</span><i>→</i><span>dropout</span><i>→ + x →</i><span>norm2</span><i>→</i><span>FeedForward</span><i>→</i><span>dropout</span><i>→ + →</i><span>출력</span></div>
+        <p style="margin-top:8px">입출력 shape가 같아서(1, 8, 64) Block을 몇 개든 이어 쌓을 수 있다. 앞 Block이 만든 표현 위에 더 복잡한 관계를 쌓는다.</p>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>역전파 때 gradient가 덧셈을 통해 앞쪽 층으로 그대로 흘러간다. 층이 깊어도 학습 신호가 사라지지 않는다.</dd>
+        <dt class="ifnot">안 하면</dt><dd>깊은 모델에서 앞쪽 층의 gradient가 거의 0이 되어(기울기 소실) 학습이 안 된다. f(x)와 x의 shape가 다르면 더할 수 없으므로 attention·FeedForward 모두 출력 크기를 입력과 맞춘다.</dd>
+      </dl>
+      <p class="c-where">과제에서: Day 6 <code>TransformerBlock.forward</code>. 부품(att, ff, norm1, norm2, drop_shortcut)은 생성자에 이미 선언되어 있다.</p>
+      <details class="quiz"><summary>확인: shortcut에서 입력과 변환 결과가 같은 크기여야 하는 이유는?</summary><p>원소끼리 더하기 때문이다. 크기가 다르면 x + f(x)를 계산할 수 없다.</p></details>
+    </article>
+  </section>
+
+  <!-- ===================== 4부 ===================== -->
+  <section>
+    <div class="kicker">4부</div>
+    <h2>출력과 학습</h2>
+
+    <article class="concept" id="c13">
+      <header class="c-head"><span class="c-num">13</span><h3>logits와 softmax</h3><span class="chip a">Day 7</span></header>
+      <div class="c-ana"><b>비유</b> 심사위원의 날 점수(logits)와, 그 점수를 "전체 중 몇 %"로 바꾼 득표율(확률).</div>
+      <div class="c-def"><b>정의</b> <code>out_head = Linear(64, V)</code>가 위치마다 vocabulary V개 token 각각의 점수를 낸다. 이것이 <b>logits</b>이고 shape는 (B, T, V)다. 음수도 되고 합이 1이 아니다. <b>softmax</b>는 <code>e^z / Σe^z</code>로 모든 값을 양수로 만들고 합을 1로 맞춰 확률로 바꾼다.</div>
+      <div class="c-how"><b>실제 동작 · token 3개짜리 예</b>
+        <div class="vec" style="margin-top:8px"><div><span class="k">logits      =</span> [2.0, 1.0, 0.1]</div><div><span class="k">e^logits    ≈</span> [7.39, 2.72, 1.11]   <span class="k">합 ≈ 11.21</span></div><div><span class="k">softmax     ≈</span> [0.659, 0.242, 0.099]   <span class="k">합 = 1</span></div></div>
+        <p class="small muted" style="margin-top:8px">Smoke에서는 위치마다 300개가 나온다: (1, 8, 300).</p>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>"다음 token이 무엇인가"는 V개 중 하나를 고르는 문제라 출력이 V개 필요하다. 확률로 바꿔야 loss 계산과 무작위 선택(temperature·top-k, 교재 5.3)을 할 수 있다.</dd>
+        <dt class="ifnot">오해</dt><dd>logits를 확률로 착각하기 쉽다. 다만 softmax는 순서를 바꾸지 않으므로 가장 큰 것을 고르는 greedy는 logits에서 바로 골라도 결과가 같다.</dd>
+      </dl>
+      <p class="c-where">과제에서: Day 7 <code>GPTModel.forward</code>의 마지막(final_norm → out_head). forward는 logits만 반환한다.</p>
+      <details class="quiz"><summary>확인: 8 token 입력이 out_head를 지나면 shape는? 각 숫자의 뜻은?</summary><p>(1, 8, 300). 문장 1개, 위치 8개, 위치마다 vocabulary 300개 token 각각의 점수다.</p></details>
+    </article>
+
+    <article class="concept" id="c14">
+      <header class="c-head"><span class="c-num">14</span><h3>cross entropy loss</h3><span class="chip a">Day 7 · train.py</span></header>
+      <div class="c-ana"><b>비유</b> 정답에 건 확신만큼 점수를 주는 채점. 정답에 100%를 걸면 벌점 0, 정답에 거의 안 걸었으면 벌점이 크다.</div>
+      <div class="c-def"><b>정의</b> 위치마다 정답 token의 확률 p를 꺼내 <code>−ln(p)</code>를 계산하고 평균 낸 값이다. 학습의 목표는 이 숫자를 줄이는 것이다. <code>F.cross_entropy</code>는 softmax까지 안에서 처리하므로 logits를 그대로 넣는다.</div>
+      <div class="c-how"><b>실제 동작</b>
+        <div class="table-wrap" style="margin-top:8px"><table><tr><th>정답 확률 p</th><th>−ln(p)</th><th>상황</th></tr>
+          <tr><td>1/300 ≈ 0.0033</td><td>5.70</td><td>학습 전 (모든 token에 거의 같은 확률)</td></tr>
+          <tr><td>0.659</td><td>0.42</td><td>13번 예에서 정답이 첫 token일 때</td></tr>
+          <tr><td>1.0</td><td>0</td><td>완벽</td></tr></table></div>
+        <p style="margin-top:8px"><b>학습 전 loss ≈ ln(V)</b>: Smoke 5.70, Light 6.91, Basic 8.01. 첫 loss가 이 근처가 아니면 연결이 잘못된 것이다.</p>
+        <p class="small muted">F.cross_entropy는 (N, V)와 (N,)을 받으므로 (B, T, V)와 (B, T)를 N = B×T로 펼쳐 넘긴다.</p>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>−ln은 p가 0에 가까울수록 급격히 커져, 확신하고 틀린 예측에 큰 벌점을 준다. 위치 T개를 모두 정답과 비교하므로 forward 한 번에 T개 문제를 푼다.</dd>
+        <dt class="ifnot">안 하면</dt><dd>미래를 보는 버그가 있으면 첫 loss가 0 근처로 나온다. 이 값을 확인하지 않으면 버그를 못 잡는다.</dd>
+      </dl>
+      <p class="c-where">과제에서: Day 7 <code>calc_loss_batch</code>. target은 Day 3 Dataset이 input을 한 칸 밀어 만든다.</p>
+      <details class="quiz"><summary>확인: Smoke 모델의 학습 전 loss가 약 5.70이어야 하는 이유는?</summary><p>300개 token에 거의 같은 확률 1/300을 주므로 −ln(1/300) = ln(300) ≈ 5.70이다.</p></details>
+    </article>
+
+    <article class="concept" id="c15">
+      <header class="c-head"><span class="c-num">15</span><h3>gradient와 학습 루프</h3><span class="chip">제공 코드 · train.py</span></header>
+      <div class="c-ana"><b>비유</b> 눈 가리고 산을 내려가기. 발밑의 기울기(gradient)를 느끼고 내려가는 쪽으로 한 발씩(학습률) 옮기는 걸 반복한다.</div>
+      <div class="c-def"><b>정의</b> <b>gradient</b>는 파라미터 각각을 조금 바꿨을 때 loss가 얼마나 변하는지(미분값)다. <code>loss.backward()</code>가 연쇄법칙으로 모든 파라미터의 gradient를 계산하고, <code>optimizer.step()</code>이 loss가 줄어드는 쪽으로 값을 옮긴다.</div>
+      <div class="c-how"><b>실제 동작 · 한 번의 반복 (제공 코드)</b>
+        <pre class="code" style="margin-top:8px"><span class="ln">optimizer.zero_grad()   <span class="cm"># 이전 gradient 지우기</span></span><span class="ln">loss = calc_loss_batch(...)</span><span class="ln">loss.backward()         <span class="cm"># 140,160개 파라미터 gradient 계산</span></span><span class="ln">optimizer.step()        <span class="cm"># 가중치 갱신</span></span></pre>
+        <div class="two" style="margin-top:12px"><div><b>model.train()</b><p class="small">dropout 켜짐, gradient 계산</p></div><div><b>model.eval() + torch.no_grad()</b><p class="small">평가할 때. dropout 꺼짐, gradient 계산 안 함</p></div></div>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>학습이란 embedding 표, Q·K·V, FeedForward, out_head의 숫자를 loss가 줄어드는 쪽으로 조금씩 고치는 일이다. 사람이 정하는 규칙은 없다.</dd>
+        <dt class="ifnot">안 하면</dt><dd>zero_grad를 빼면 이전 batch의 gradient가 계속 더해진다. 평가 때 eval 모드를 안 켜면 dropout 때문에 값이 흔들린다. train loss만 내려가고 val loss가 올라가면 과적합(외우기)이다.</dd>
+      </dl>
+      <p class="c-where">과제에서: <code>train_model_simple</code>은 제공된다. Day 7에서 <b>tiny-batch overfit</b>(작은 batch 하나를 반복하면 loss가 뚜렷이 내려가야 함)으로 계산 연결과 gradient를 점검한다.</p>
+      <details class="quiz"><summary>확인: tiny-batch overfit 검사는 무엇을 확인하는 절차인가?</summary><p>좋은 모델을 만드는 게 아니라, token shift부터 loss까지 계산이 연결되어 gradient가 흐르는지 확인하는 디버깅 절차다.</p></details>
+    </article>
+
+    <article class="concept" id="c16">
+      <header class="c-head"><span class="c-num">16</span><h3>자기 회귀 생성</h3><span class="chip a">Day 7 · model.py</span></header>
+      <div class="c-ana"><b>비유</b> 한 조각 쓰고, 쓴 글 전체를 다시 읽고, 또 한 조각 쓰는 릴레이 작가.</div>
+      <div class="c-def"><b>정의</b> 모델 한 번 실행은 다음 token <b>하나</b>의 분포만 준다. 그래서 ① 마지막 위치의 logits를 꺼내 ② 하나를 고르고(greedy = 가장 큰 것) ③ 입력 끝에 붙여 ④ 다시 실행하는 것을 반복한다. 입력이 context_length를 넘으면 뒤쪽 context_length개만 넣는다.</div>
+      <div class="c-how"><b>실제 동작 · "이 영화 정말"</b>
+        <div class="vec" style="margin-top:8px"><div><span class="k">8 token  →</span> 1위 ID 260 (␣+한글 첫 byte) → 붙임 → 9 token</div><div><span class="k">9 token  →</span> … 7번 반복 → 15 token</div><div><span class="k">decode   →</span> "이 영화 정말 좋았다!"</div></div>
+        <p class="small muted" style="margin-top:8px">마지막 위치만 쓰는 이유: causal mask 때문에 글 전체를 본 위치는 마지막뿐이다. 확률·선택은 예시다.</p>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>학습을 "다음 token 하나"로만 했으므로 생성도 그 능력을 반복하는 방식뿐이다. 모델은 이전 실행을 기억하지 않아 매번 글 전체를 다시 받는다.</dd>
+        <dt class="ifnot">안 하면</dt><dd>붙이지 않으면 같은 답만 반복한다. 자르지 않으면 위치 표 범위를 벗어난다. generate_text_simple은 eos 검사 없이 max_new_tokens번 반복한다 (제공된 train.generate는 eos_id로 멈출 수 있다).</dd>
+      </dl>
+      <p class="c-where">과제에서: Day 7 <code>generate_text_simple</code>. 생성 중에는 gradient가 필요 없으므로 torch.no_grad()로 감싼다.</p>
+      <details class="quiz"><summary>확인: 다음 token 예측만 배웠는데 어떻게 긴 문장을 만드나?</summary><p>예측한 token을 입력 끝에 붙여 다시 넣는 반복으로 정한 개수만큼 이어 쓴다.</p></details>
+    </article>
+  </section>
+
+  <!-- ===================== 5부 ===================== -->
+  <section>
+    <div class="kicker">5부</div>
+    <h2>응용</h2>
+
+    <article class="concept" id="c17">
+      <header class="c-head"><span class="c-num">17</span><h3>분류 미세 튜닝</h3><span class="chip a">Day 8 · finetune.py</span></header>
+      <div class="c-ana"><b>비유</b> 언어를 다 익힌 작가에게 "이 리뷰가 긍정이냐 부정이냐"만 답하도록 마지막 업무 교육을 시킨다. 머릿속 지식은 그대로 두고 답하는 방식만 바꾼다.</div>
+      <div class="c-def"><b>정의</b> 사전 학습한 모델의 파라미터를 모두 동결하고, <code>out_head</code>를 <code>Linear(64, 2)</code>로 교체한 뒤 새 out_head·마지막 Block·final_norm만 학습한다. 출력 (B, T, 2)에서 샘플마다 <b>마지막 non-pad 위치</b>의 점수 (B, 2)로 판정한다.</div>
+      <div class="c-how"><b>실제 동작</b>
+        <div class="vec" style="margin-top:8px"><div><span class="k">리뷰:</span> "이 영화 정말 좋았다!" 15 token + &lt;pad&gt; 3개 = 길이 18</div><div><span class="k">출력:</span> (1, 18, 2) → 위치 14("!")만 → (1, 2) = [-0.4, 1.1]</div><div><span class="k">판정:</span> softmax → 부정 18%, 긍정 82%  (예시 값)</div></div>
+      </div>
+      <dl class="explain">
+        <dt>왜</dt><dd>언어 이해는 아래 층에 이미 있으니 위쪽만 작업에 맞게 고친다. causal 모델에서 리뷰 전체를 본 위치는 마지막 유효 token이다.</dd>
+        <dt class="ifnot">안 하면</dt><dd>교재처럼 [:, -1, :]을 쓰면 짧은 리뷰는 &lt;pad&gt; 자리 출력을 읽는다. 같은 리뷰라도 padding 길이에 따라 결과가 바뀐다.</dd>
+      </dl>
+      <p class="c-where">과제에서: Day 8 <code>prepare_for_classification</code>, <code>last_token_logits</code>. 리뷰 max_length는 backbone의 context_length 이하로 둔다.</p>
+      <details class="quiz"><summary>확인: 분류에서 마지막 non-pad 위치를 쓰는 이유는?</summary><p>그 위치가 리뷰 전체를 본 유일한 위치이고, padding 위치를 읽으면 padding 길이에 따라 결과가 달라지기 때문이다.</p></details>
+    </article>
+  </section>
+
+  <section>
+    <div class="kicker">복습</div>
+    <h2 id="review">전체 흐름 복습: 한 문장이 모델을 지나가는 과정</h2>
+    <p class="sec-desc">위 17개 개념이 실제로 어떤 순서로 이어지는지 한 문장으로 끝까지 따라간다. 왼쪽은 모델의 층 쌓기 그림이다. 지금 지나는 층이 노랗게 표시되고, 그 층에서 나온 tensor의 shape(각 축의 크기)가 옆에 적힌다. B = 문장 개수(batch), T = token 개수, C = embedding 차원(64), V = vocabulary 크기(300). ← → 키로도 넘길 수 있다.</p>
+    <div class="card">
+      <div class="controls">
+        <button id="btnFirst" type="button">⏮ 처음</button>
+        <button id="btnPrev" type="button">◀ 이전</button>
+        <button id="btnPlay" type="button" class="primary">▶ 자동재생</button>
+        <button id="btnNext" type="button">다음 ▶</button>
+        <span class="step-count" id="stepCount"></span>
+      </div>
+      <div class="progress" style="margin-top:12px"><i id="progressBar"></i></div>
+      <div class="phases" id="phases"></div>
+      <h3 id="stepTitle" style="margin-top:16px"></h3>
+      <dl class="explain" id="explain"></dl>
+      <pre class="code" id="stepCode"></pre>
+    </div>
+    <div id="stage" style="margin-top:16px"></div>
+  </section>
+
+  <section>
+    <h2>Day별 부품 지도</h2>
+    <p class="sec-desc">직접 구현하는 함수가 위 시뮬레이터의 어느 단계에 해당하는지 보여 준다. "보기"를 누르면 그 단계로 이동한다.</p>
+    <div class="table-wrap"><table>
+      <tr><th>Day</th><th>파일</th><th>직접 구현</th><th>흐름에서의 칸</th><th></th></tr>
+      <tr><td>2</td><td><code>src/bpe.py</code></td><td><code>get_pair_counts</code>, <code>merge_pair</code>, <code>train</code> 병합 루프</td><td>글자 → token ID</td><td><button class="jump" type="button" data-step="3">보기</button></td></tr>
+      <tr><td>3</td><td><code>src/dataset.py</code></td><td><code>GPTDatasetV1.__init__</code> 슬라이딩 윈도</td><td>input / target 한 칸 shift</td><td><button class="jump" type="button" data-step="14">보기</button></td></tr>
+      <tr><td>4</td><td><code>src/attention_practice.py</code></td><td><code>scaled_dot_product_attention</code></td><td>Block 안의 attention 계산</td><td><button class="jump" type="button" data-step="7">보기</button></td></tr>
+      <tr><td>5</td><td><code>src/attention.py</code></td><td><code>MultiHeadAttention.forward</code></td><td>attention을 head 4개로 나눠 계산</td><td><button class="jump" type="button" data-step="7">보기</button></td></tr>
+      <tr><td>6</td><td><code>src/model.py</code></td><td><code>LayerNorm.forward</code>, <code>FeedForward</code> 층, <code>TransformerBlock.forward</code></td><td>TransformerBlock</td><td><button class="jump" type="button" data-step="8">보기</button></td></tr>
+      <tr><td>7</td><td><code>src/model.py</code>, <code>src/train.py</code></td><td><code>GPTModel.forward</code>, <code>generate_text_simple</code>, <code>calc_loss_batch</code></td><td>embedding → logits, 생성, loss</td><td><button class="jump" type="button" data-step="10">보기</button></td></tr>
+      <tr><td>8</td><td><code>src/finetune.py</code></td><td><code>prepare_for_classification</code>, <code>last_token_logits</code></td><td>출력층 교체, 마지막 non-pad 위치</td><td><button class="jump" type="button" data-step="18">보기</button></td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>실행 규모: 우리 모델 vs GPT-3</h2>
+    <p class="sec-desc">처음부터 크게 돌리지 않는다. 작은 설정으로 전체 흐름이 끝까지 도는지 확인한 뒤 넓힌다. "학습 전 loss"는 모든 token에 같은 확률(1/V)을 줄 때의 값 ln(V)다. 첫 loss가 이 근처가 아니면 어딘가 잘못 연결된 것이다.</p>
+    <div class="table-wrap"><table>
+      <tr><th></th><th>Smoke</th><th>Light</th><th>Basic</th><th>GPT-3 175B</th></tr>
+      <tr><td>학습 텍스트</td><td>5천 자</td><td>10만 자</td><td>약 140만 자</td><td>3,000억 token</td></tr>
+      <tr><td>vocab_size (V)</td><td>300</td><td>1,000</td><td>3,000</td><td>—</td></tr>
+      <tr><td>context_length</td><td>32</td><td>64</td><td>128</td><td>2,048</td></tr>
+      <tr><td>emb_dim (C)</td><td>64</td><td>128</td><td>192</td><td>12,288</td></tr>
+      <tr><td>n_heads / n_layers</td><td>4 / 2</td><td>4 / 2</td><td>6 / 4</td><td>96 / 96</td></tr>
+      <tr><td>파라미터 수</td><td>140,160</td><td>660,224</td><td>2,954,112</td><td>1,750억</td></tr>
+      <tr><td>학습 전 loss ≈ ln(V)</td><td>5.70</td><td>6.91</td><td>8.01</td><td>—</td></tr>
+      <tr><td>진행 기준</td><td>반드시</td><td>Smoke 다음</td><td>여건이 되면</td><td></td></tr>
+    </table></div>
+    <p class="small muted" style="margin-top:8px">우리 모델 파라미터 수는 <code>src/model.py</code>·<code>src/attention.py</code> 생성자의 층 크기(tok_emb, pos_emb, Block의 Q·K·V·out_proj·FeedForward·LayerNorm 2개, final_norm, bias 없는 out_head)로 계산한 값이다. tokenizer와 모델의 vocab_size가 다르면 학습이 망가지므로 <code>assert_vocab_match</code>로 확인한다.</p>
+  </section>
+
+  <section>
+    <h2>헷갈리는 점</h2>
+    <div class="grid">
+      <div class="card"><h3>GPT는 문장을 한 번에 만들지 않나?</h3><p>아니다. 모델 한 번 실행으로 얻는 건 <b>다음 token 하나의 확률 분포</b>다. 문장은 <code>generate_text_simple</code>의 반복문이 모델을 계속 다시 불러서 만든다.</p></div>
+      <div class="card"><h3>token = 글자인가?</h3><p>아니다. byte-level BPE의 token은 byte 묶음이다. 실제로 Smoke vocabulary에서 "영"은 두 token에 걸쳐 쪼개진다. 그래서 decode는 token을 byte로 다 펼친 뒤 마지막에 한 번만 UTF-8로 해석한다.</p></div>
+      <div class="card"><h3>logits가 곧 확률인가?</h3><p>아니다. logits는 softmax <b>전</b> 점수라 음수도 되고 합이 1도 아니다. softmax를 거쳐야 확률이 된다. 다만 가장 큰 값의 위치는 둘 다 같아서 greedy는 logits에서 바로 골라도 된다.</p></div>
+      <div class="card"><h3>자기 지도 학습 = 비지도 학습?</h3><p>레이블을 사람이 달지 않는다는 점은 같다. 하지만 자기 지도 학습은 데이터에서 <b>정답을 만들어</b> 지도 학습처럼 loss를 계산한다. GPT의 정답은 "바로 다음 token"이다.</p></div>
+      <div class="card"><h3>GPT는 모든 위치에서 예측하나?</h3><p>그렇다. forward 한 번에 T개 위치 모두 다음 token 점수를 낸다. 학습 때는 T개를 다 정답과 비교해 효율이 좋다. 생성 때는 마지막 위치 것만 쓴다.</p></div>
+      <div class="card"><h3>왜 position embedding이 따로 있나?</h3><p>attention 계산 자체는 순서를 모른다. "영화가 좋다"와 "좋다가 영화"를 구별하려면 위치 정보를 벡터에 더해 줘야 한다. 그래서 위치 표는 context_length(32)개 행만 있고, 32보다 긴 입력은 넣을 수 없다.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>핵심 정리</h2>
+    <div class="card"><ul class="summary-list">
+      <li>LLM은 대량 텍스트로 <b>다음 token 예측</b>을 학습한 딥러닝 모델이다. 정답이 텍스트 안에 있어서 레이블이 필요 없다 (자기 지도 학습).</li>
+      <li>GPT는 token ID → token·position embedding → TransformerBlock × N (attention + FeedForward) → logits 순서로 계산하며, causal mask로 앞쪽만 본다.</li>
+      <li>생성은 마지막 위치의 확률에서 하나를 골라 <b>붙이고 다시 넣는</b> 반복이고, 학습은 모든 위치의 예측을 한 칸 민 정답과 cross entropy로 비교하는 것이다.</li>
+      <li>분류는 사전 학습한 backbone의 <b>출력층만 2칸으로 바꾸고</b>, 마지막 non-pad 위치의 점수를 쓴다.</li>
+    </ul></div>
+    <h3 style="margin-top:24px">확인 질문</h3>
+    <details class="quiz"><summary>Q1. 사전 학습과 미세 튜닝은 각각 어떤 데이터로 무엇을 학습하는가? (selfcheck)</summary><p>사전 학습은 레이블 없는 대량 텍스트로 다음 token 예측을 학습한다. 미세 튜닝은 레이블 있는 작은 데이터로 특정 작업(이 과제는 감성 분류)을 학습한다.</p></details>
+    <details class="quiz"><summary>Q2. 레이블 없는 텍스트만으로 사전 학습할 수 있는 이유는? (selfcheck)</summary><p>바로 다음 token이 정답이기 때문이다. 입력을 한 칸 밀면 정답 목록이 저절로 생긴다.</p></details>
+    <details class="quiz"><summary>Q3. BERT(인코더)와 GPT(디코더)는 무엇이 다른가? (selfcheck)</summary><p>BERT는 양방향으로 보고 가린 단어를 맞힌다. GPT는 causal mask로 앞쪽만 보고 다음 token을 맞힌다.</p></details>
+    <details class="quiz"><summary>Q4. 다음 token 예측만 배웠는데 어떻게 긴 문장을 만드는가? (selfcheck)</summary><p>예측한 token을 입력 끝에 붙여 다시 모델에 넣는 자기 회귀 반복으로, 정한 개수나 &lt;eos&gt;까지 이어 간다.</p></details>
+    <details class="quiz"><summary>Q5. Smoke 모델의 학습 전 loss가 약 5.70이어야 하는 이유는?</summary><p>학습 전에는 300개 token에 거의 같은 확률 1/300을 준다. 정답 확률이 1/300이면 cross entropy는 −ln(1/300) = ln(300) ≈ 5.70이다.</p></details>
+    <details class="quiz"><summary>Q6. 입력 "이 영화 정말"(8 token)이 out_head를 지나면 shape는 무엇이고, 각 숫자는 무슨 뜻인가?</summary><p>(1, 8, 300)이다. 문장 1개, 위치 8개, 위치마다 vocabulary 300개 token 각각의 점수다.</p></details>
+    <details class="quiz"><summary>Q7. 생성 중 입력이 context_length(32)를 넘으면 어떻게 하고, 왜 그래야 하나?</summary><p>뒤쪽 32개만 잘라 넣는다 (<code>idx[:, -32:]</code>). position embedding 표에 위치가 32개뿐이라 33번째 위치는 표에 없기 때문이다.</p></details>
+    <details class="quiz"><summary>Q8. 감성 분류에서 마지막 위치 대신 마지막 non-pad 위치를 쓰는 이유는?</summary><p>짧은 리뷰는 뒤가 &lt;pad&gt;로 채워진다. 마지막 위치를 쓰면 padding 자리의 출력을 읽게 되고, 같은 문장도 padding 길이에 따라 결과가 달라진다. causal 모델에서 문장 전체를 본 위치는 마지막 유효 token이다.</p></details>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  출처: 과제 문서 「과제 - mini GPT LLM 구현」 1·5·6·7장 (Jungle LMS) · 저장소 <code>README.md</code>, <code>src/configs.py</code>, <code>src/bpe.py</code>, <code>src/model.py</code>, <code>src/train.py</code>, <code>src/finetune.py</code>, <code>data/nsmc_bpe_vocab_smoke.json</code>, <code>tools/selfcheck.py</code> ·
+  <a href="https://arxiv.org/abs/2005.14165">Brown et al., 2020 (GPT-3, 표 2.1·2.2)</a> ·
+  <a href="https://arxiv.org/abs/1706.03762">Vaswani et al., 2017 (Transformer)</a> ·
+  교재 『밑바닥부터 만들면서 배우는 LLM』 1장 (절 구성은 과제 문서 7.1.1 기준)
+</div></footer>
+
+<script>
+/* ===== 테마 토글 ===== */
+const themeBtn = document.getElementById('themeBtn');
+function paintThemeBtn(){
+  const dark = document.documentElement.dataset.theme !== 'light';
+  themeBtn.textContent = dark ? '☀ 라이트' : '☾ 다크';
+  themeBtn.setAttribute('aria-label', dark ? '라이트 모드로 전환' : '다크 모드로 전환');
+}
+themeBtn.onclick = () => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('sv-theme', next); } catch (e) {}
+  paintThemeBtn();
+};
+paintThemeBtn();
+
+function esc(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* ===== 실제 값: Smoke vocabulary(data/nsmc_bpe_vocab_smoke.json)로 encode한 결과 ===== */
+// id → [바이트(16진), 사람이 읽는 설명]. 4~259는 byte token(byte 값 + 4), 260 이상은 merge token
+const TOK = {
+  268:['EC 9D B4','이'], 260:['20 EC','␣+영①'], 295:['98 81 ED 99 94','영②③+화'],
+  164:['A0','정②'], 153:['95','정③'], 278:['EB A7','말①②'], 148:['90','말③'],
+  166:['A2','좋②'], 143:['8B','좋③'], 288:['EC 95','았①②'], 156:['98','았③'], 267:['EB 8B A4','다'],
+  37:['21','!'], 0:['—','<pad>'], 3:['—','<eos>'], 269:['2E 2E','..'],
+};
+const PROMPT = [268, 260, 295, 260, 164, 153, 278, 148];             // "이 영화 정말"
+const CONT   = [260, 166, 143, 288, 156, 267, 37];                    // "␣좋았다!"
+const FULL   = PROMPT.concat(CONT);                                    // 15개
+const label = id => (id === 260 ? '␣+첫byte' : (TOK[id] || ['', '?'])[1]);
+const kind = id => id < 4 ? 'special' : id < 260 ? 'byte' : 'merge';
+
+/* ===== 모델 층 (왼쪽 그림) ===== */
+const LAYERS = [
+  ['tok', 'tokenizer.encode', false],
+  ['te',  'tok_emb  Embedding(300, 64)', true],
+  ['pe',  'pos_emb  Embedding(32, 64)', true],
+  ['add', '더하기 + drop_emb', true],
+  ['b1',  'TransformerBlock 1', true],
+  ['b2',  'TransformerBlock 2', true],
+  ['fn',  'final_norm  LayerNorm(64)', true],
+  ['head','out_head  Linear(64, 300)', true],
+  ['out', '마지막 위치 → softmax', false],
+];
+
+/* ===== 단계 정의: 바뀌는 것만 apply에 적는다 ===== */
+const initial = { layer:null, shapes:{}, tokens:[], newFrom:99, targets:null, headCls:false, outLabel:null, frozen:false };
+const fwd = (T, s) => Object.assign(s.shapes, { tok:`(1, ${T})`, te:`(1, ${T}, 64)`, pe:`(${T}, 64)`, add:`(1, ${T}, 64)`,
+  b1:`(1, ${T}, 64)`, b2:`(1, ${T}, 64)`, fn:`(1, ${T}, 64)` });
+
+const bar = (lbl, p, pick) => `<div class="bar-row ${pick ? 'pick' : ''}"><span class="lbl">${esc(lbl)}</span><span class="track"><i class="fill" style="width:${Math.max(p * 100, .6)}%"></i></span><span class="pct">${(p * 100).toFixed(p < .01 ? 2 : 0)}%</span></div>`;
+const chars = [['이','EC 9D B4'],['␣','20'],['영','EC 98 81'],['화','ED 99 94'],['␣','20'],['정','EC A0 95'],['말','EB A7 90']];
+
+const steps = [
+  /* ---------- 토큰화 ---------- */
+  { phase:'토큰화', title:'1. 글이 들어온다',
+    what:'"이 영화 정말"이라는 글이 주어진다. 목표는 이 뒤를 이어 쓰는 것이다.',
+    why:'GPT가 하는 일은 결국 "주어진 글 뒤에 올 말 이어 쓰기" 하나다. 질문에 답하는 것도 질문 뒤를 이어 쓰는 것이다.',
+    ifnot:'', code:[],
+    panel:() => `<div class="box-title">입력 글</div><p style="font-size:24px;font-weight:700;margin:0 0 12px">이 영화 정말</p><p class="muted">신경망은 숫자만 계산한다. 이 글자들을 숫자로 바꾸는 것이 첫 일이다.</p>`,
+    apply(s){} },
+  { phase:'토큰화', title:'2. 글자를 UTF-8 byte로 바꾼다',
+    what:'컴퓨터에 저장된 글자는 원래 byte(0~255 숫자)다. 한글 한 글자는 UTF-8에서 보통 byte 3개, 띄어쓰기는 1개다. "이 영화 정말"은 17 byte다.',
+    why:'byte는 256종류뿐이라 어떤 언어·기호·이모지든 빠짐없이 표현된다. 처음 보는 단어도 byte까지 쪼개면 표현할 수 있어 <unk>(모름)가 필요 없다.',
+    ifnot:'단어 단위로 자르면 사전에 없는 신조어·오타·"ㅋㅋㅋㅋ"를 표현하지 못한다.',
+    code:['!list("이 영화 정말".encode("utf-8"))', '// → [236, 157, 180, 32, 236, 152, 129, ...] 17개'],
+    panel:() => `<div class="box-title">글자 → UTF-8 byte (16진)</div><div class="bytes">${chars.map(([c, b]) => `<div class="ch"><div class="c">${c}</div><div class="b">${b}</div></div>`).join('')}</div><p class="small muted" style="margin-top:12px">␣ = 띄어쓰기 (byte 0x20 = 32)</p>`,
+    apply(s){ s.layer = 'tok'; } },
+  { phase:'토큰화', title:'3. byte마다 기본 token ID를 붙인다',
+    what:'byte 값에 4를 더한 것이 byte token ID다. 0~3번은 특수 token 자리라 비워 둔다.',
+    why:'특수 token(<pad> 채우기, <unk> 모름, <bos> 시작, <eos> 끝)은 글에 없는 신호라 별도 번호가 필요하다. 이 과제는 이들을 0~3에 둔다.',
+    ifnot:'byte 0과 <pad>가 같은 번호가 되어, 채우기용 자리와 진짜 글자를 구별할 수 없다.',
+    code:['ids = [b + 4 for b in text.encode("utf-8")]  // src/bpe.py encode', '// → [240, 161, 184, 36, 240, 156, 133, ...] 17개'],
+    panel:() => `<div class="box-title">token ID 구간 (vocab 300)</div><div class="table-wrap"><table>
+      <tr><th>ID</th><th>뜻</th></tr>
+      <tr><td><code>0 ~ 3</code></td><td>특수 token: &lt;pad&gt; &lt;unk&gt; &lt;bos&gt; &lt;eos&gt;</td></tr>
+      <tr><td><code>4 ~ 259</code></td><td>byte 0~255 (byte 값 + 4)</td></tr>
+      <tr><td><code>260 ~ 299</code></td><td>BPE가 학습한 merge token 40개</td></tr></table></div>
+      <p class="small muted" style="margin-top:12px">예: "이"의 첫 byte 236 → ID 240, 띄어쓰기 32 → ID 36</p>`,
+    apply(s){} },
+  { phase:'토큰화', title:'4. BPE merge 규칙으로 자주 붙는 쌍을 합친다',
+    what:'학습해 둔 merge 규칙(merges)을 순서대로 적용하면 17개 ID가 8개로 줄어든다. 진짜 Smoke vocabulary로 돌린 결과다.',
+    why:'자주 나오는 byte 묶음을 하나로 합치면 같은 글을 더 적은 token으로 표현한다. 모델이 한 번에 볼 수 있는 길이(context)가 정해져 있어서 짧을수록 유리하다.',
+    ifnot:'byte 하나하나가 token이면 문장이 3배쯤 길어져, context 32칸에 담기는 글이 크게 줄어든다.',
+    code:['!for rank, pair in enumerate(self.merges):  // 학습한 순서대로', '!    ids = merge_pair(ids, pair, 260 + rank)  // Day 2에서 구현', '// → [268, 260, 295, 260, 164, 153, 278, 148]'],
+    panel:() => `<div class="box-title">결과 token 8개 (위: 설명, 가운데: ID, 아래: 들어 있는 byte)</div>
+      <div class="tokens">${PROMPT.map(id => `<div class="tok ${kind(id)}"><span class="piece">${esc(TOK[id][1])}</span><span class="id">${id}</span><span class="hx">${TOK[id][0]}</span></div>`).join('')}</div>
+      <p style="margin-top:12px"><b>token 경계 ≠ 글자 경계.</b> vocab 300은 작아서 "영"의 3 byte가 두 token(260, 295)에 나뉘어 들어갔다. 260은 "띄어쓰기 + 한글 첫 byte EC"라서 위치 1과 3에 두 번 나온다.</p>
+      <p class="small muted">파란 ID = merge token(260 이상), 회색 ID = byte token. 그래서 decode는 token을 byte로 모두 펼친 뒤 마지막에 한 번만 UTF-8로 해석한다.</p>`,
+    apply(s){ s.tokens = PROMPT.slice(); s.shapes.tok = '(1, 8)'; } },
+
+  /* ---------- GPT 내부 ---------- */
+  { phase:'GPT 내부', title:'5. token embedding: ID를 숫자 64개짜리 벡터로 바꾼다',
+    what:'tok_emb는 300행 × 64열짜리 표다. token ID를 행 번호로 써서 그 행(숫자 64개)을 꺼낸다. 8개 token이 8개 벡터가 된다.',
+    why:'ID 268과 269는 번호만 가까울 뿐 의미가 가깝다는 뜻이 아니다. 학습 가능한 벡터로 바꾸면 학습 중에 의미가 비슷한 token끼리 비슷한 벡터가 되도록 값이 조정된다.',
+    ifnot:'ID 숫자 크기를 그대로 계산에 쓰면 "295가 148보다 두 배 크다" 같은 의미 없는 관계가 생긴다.',
+    code:['// Day 7 GPTModel.forward: in_idx를 tok_emb 표에 넣는다', '!// (1, 8) → (1, 8, 64)'],
+    panel:() => `<div class="box-title">표에서 행을 꺼낸다 (숫자는 예시 값, 처음엔 무작위)</div>
+      <div class="vec"><div><span class="k">tok_emb[268] =</span> [ 0.12, -0.53,  0.88, … ]  <span class="k">64개</span></div><div><span class="k">tok_emb[260] =</span> [-0.41,  0.07,  0.30, … ]</div><div><span class="k">tok_emb[295] =</span> [ 0.95, -0.22, -0.61, … ]</div><div><span class="k">…           </span> 8행</div></div>
+      <p class="small muted" style="margin-top:12px">이 표의 숫자 300 × 64 = 19,200개가 모두 학습으로 바뀌는 파라미터다.</p>`,
+    apply(s){ s.layer = 'te'; s.shapes.te = '(1, 8, 64)'; } },
+  { phase:'GPT 내부', title:'6. position embedding: 몇 번째 자리인지 벡터로 만든다',
+    what:'pos_emb는 32행 × 64열 표다. 위치 0, 1, …, 7을 행 번호로 써서 위치 벡터 8개를 꺼낸다.',
+    why:'attention은 token끼리 비교만 해서 순서를 모른다. 위치 1의 260과 위치 3의 260은 token 벡터가 똑같다. 위치 벡터를 더해야 둘을 구별한다.',
+    ifnot:'"영화가 좋다"와 "좋다가 영화"가 모델 입장에서 같은 입력이 된다.',
+    code:['// 위치 번호 0~7을 in_idx와 같은 device에 만들어 pos_emb 표에 넣는다', '!// (8,) → (8, 64)'],
+    panel:() => `<div class="box-title">같은 token, 다른 자리</div>
+      <div class="vec"><div><span class="k">위치 1:</span> tok_emb[260] + pos_emb[1]</div><div><span class="k">위치 3:</span> tok_emb[260] + pos_emb[3]</div></div>
+      <p style="margin-top:12px">표가 32행뿐이라 <b>한 번에 최대 32개 token</b>(context_length)만 넣을 수 있다. 이 한계가 생성 단계에서 다시 나온다.</p>`,
+    apply(s){ s.layer = 'pe'; s.shapes.pe = '(8, 64)'; } },
+  { phase:'GPT 내부', title:'7. 둘을 더해 모델의 입력을 만든다',
+    what:'token 벡터(1, 8, 64)와 위치 벡터(8, 64)를 더한다. 위치 벡터는 batch 축으로 자동 복사된다(broadcasting). 그다음 dropout을 지난다.',
+    why:'더하면 한 벡터에 "무슨 token인가"와 "어디 있는가"가 함께 담긴다. dropout은 학습 중 일부 값을 무작위로 0으로 만들어 외우기(과적합)를 줄인다. Smoke는 drop_rate 0.0이라 그대로 통과한다.',
+    ifnot:'',
+    code:['// token 벡터 + 위치 벡터 → drop_emb', '!// (1, 8, 64) + (8, 64) → (1, 8, 64)'],
+    panel:() => `<div class="box-title">지금 tensor</div><div class="pipe"><span>(1, 8, 64)</span><i>= 문장 1개 × 위치 8개 × 숫자 64개</i></div>
+      <p style="margin-top:12px">여기서부터 out_head 직전까지 shape는 계속 (1, 8, 64)로 유지된다. 각 층은 <b>크기는 그대로 두고 값만</b> 고친다. 그래서 층을 몇 개든 쌓을 수 있다.</p>`,
+    apply(s){ s.layer = 'add'; s.shapes.add = '(1, 8, 64)'; } },
+  { phase:'GPT 내부', title:'8. Block 1 (앞 절반): causal multi-head attention',
+    what:'LayerNorm으로 값을 고른 뒤 attention이 각 위치마다 앞쪽 token들과의 관련도를 계산하고, 그 비율로 정보를 섞는다. 64차원을 head 4개(16차원씩)로 나눠 따로 계산한 뒤 합친다. 결과를 원래 입력에 더한다(shortcut).',
+    why:'"정말" 다음을 예측하려면 앞의 "영화"를 참고해야 한다. token 사이 정보를 섞는 곳은 attention뿐이다. head가 여러 개면 각자 다른 관계(가까운 글자, 주어 등)를 본다.',
+    ifnot:'causal mask가 없으면 학습 때 미래 token(정답)을 보고 커닝한다. loss는 낮지만 실제 생성에서는 미래가 없어 쓸모가 없다.',
+    code:['shortcut = x', '!x = self.drop_shortcut(self.att(self.norm1(x)))  // (1, 8, 64)', 'x = x + shortcut'],
+    panel:s => `<div class="box-title">causal mask (8 × 8): ○ 참고 가능, × 가림</div>${maskHTML(8, true)}
+      <p class="small muted" style="margin-top:12px">행 = 지금 위치, 열 = 참고할 위치. 대각선(자기 자신)은 볼 수 있다. Day 4에서 점수 계산, Day 5에서 head 나누기를 구현한다.</p>`,
+    apply(s){ s.layer = 'b1'; s.shapes.b1 = '(1, 8, 64)'; } },
+  { phase:'GPT 내부', title:'9. Block 1 (뒤 절반): FeedForward',
+    what:'다시 LayerNorm을 지난 뒤, 위치마다 따로 64 → 256 → GELU → 64로 넓혔다 줄인다. 결과를 입력에 더한다(shortcut). 이걸로 Block 하나가 끝난다.',
+    why:'attention이 모아 온 정보를 위치별로 가공하는 단계다. GELU 같은 비선형 함수가 있어야 직선 계산 여러 번이 직선 하나로 합쳐지지 않는다.',
+    ifnot:'shortcut이 없으면 층이 깊을 때 gradient(학습 신호)가 앞쪽 층까지 잘 전달되지 않는다. LayerNorm이 없으면 값 크기가 층마다 들쭉날쭉해져 학습이 불안정하다.',
+    code:['shortcut = x', '!x = self.drop_shortcut(self.ff(self.norm2(x)))  // Linear(64,256)→GELU→Linear(256,64)', 'x = x + shortcut  // (1, 8, 64)'],
+    panel:() => `<div class="box-title">TransformerBlock 하나의 흐름 (pre-LN)</div>
+      <div class="pipe"><span>x</span><i>→</i><span>norm1</span><i>→</i><span>att</span><i>→ + x →</i><span>norm2</span><i>→</i><span>ff</span><i>→ + →</i><span>출력</span></div>
+      <div class="two" style="margin-top:12px"><div><b>attention</b><p class="small">token <b>사이</b> 정보를 섞는다</p></div><div><b>FeedForward</b><p class="small">token <b>하나씩</b> 따로 가공한다</p></div></div>`,
+    apply(s){} },
+  { phase:'GPT 내부', title:'10. Block 2: 같은 구조를 한 번 더',
+    what:'구조는 같고 가중치만 다른 Block을 한 번 더 지난다. Smoke는 n_layers = 2라서 2개, GPT-3는 96개를 쌓는다.',
+    why:'층을 쌓을수록 앞 층이 만든 표현 위에 더 복잡한 관계(문장 구조, 감정 등)를 쌓을 수 있다. shape가 그대로라 같은 Block을 몇 개든 이을 수 있다.',
+    ifnot:'',
+    code:['// trf_blocks = Block 2개를 이은 것 (생성자, 제공 코드)', '!// (1, 8, 64) → (1, 8, 64)'],
+    panel:() => `<div class="box-title">층 수 비교</div><div class="pipe"><span>Smoke 2층</span><span>Light 2층</span><span>Basic 4층</span><span>GPT-3 96층</span></div>`,
+    apply(s){ s.layer = 'b2'; s.shapes.b2 = '(1, 8, 64)'; } },
+  { phase:'GPT 내부', title:'11. final_norm → out_head: 위치마다 300개 점수(logits)',
+    what:'마지막 LayerNorm을 지난 뒤 out_head(64 → 300)가 위치마다 vocabulary 300개 token 각각의 점수를 낸다. 결과는 (1, 8, 300)이다.',
+    why:'"다음 token이 무엇인가"는 300개 중 하나를 고르는 문제다. 그래서 출력이 vocabulary 크기만큼 필요하다. 8개 위치가 모두 각자 "자기 다음"을 예측한다.',
+    ifnot:'',
+    code:['// final_norm → out_head', '!// (1, 8, 64) → (1, 8, 300)', '// GPTModel.forward는 logits만 반환하고, loss는 calc_loss_batch가 계산한다'],
+    panel:() => `<div class="box-title">logits[0, 7, :] = 위치 7("말③") 다음 token 점수 (예시 값)</div>
+      <div class="vec"><div><span class="k">ID   0:</span> -3.1   <span class="k">(&lt;pad&gt;)</span></div><div><span class="k">ID  37:</span>  1.2   <span class="k">(!)</span></div><div><span class="k">ID 260:</span>  2.1   <span class="k">(␣+한글 첫 byte)</span></div><div><span class="k">…      </span> 300개</div></div>
+      <p class="small muted" style="margin-top:12px">logits는 softmax 전 점수다. 음수도 되고 합이 1이 아니다.</p>`,
+    apply(s){ s.layer = 'head'; s.shapes.fn = '(1, 8, 64)'; s.shapes.head = '(1, 8, 300)'; } },
+
+  /* ---------- 생성 ---------- */
+  { phase:'생성', title:'12. 마지막 위치만 꺼내 확률로 바꾼다',
+    what:'이어 쓰기에는 문장 전체를 본 마지막 위치의 점수만 필요하다. softmax로 바꾸면 300개 확률의 합이 1이 된다.',
+    why:'causal mask 때문에 앞쪽 위치는 뒤를 못 봤다. 지금까지의 글 전체를 본 위치는 마지막뿐이다.',
+    ifnot:'',
+    code:['// Day 7 generate_text_simple: 마지막 위치의 logits만 꺼낸다', '!// (1, 8, 300) → (1, 300)', '// softmax를 거치면 300개 합 = 1'],
+    panel:() => `<div class="two"><div><div class="box-title">학습 전: 거의 균등</div><div class="bars">${bar('ID 260',1/300)}${bar('ID 37 (!)',1/300)}${bar('ID 269 (..)',1/300)}${bar('ID 14 (줄바꿈)',1/300)}</div><p class="small muted" style="margin-top:8px">300개 모두 약 1/300 = 0.33%</p></div>
+      <div><div class="box-title">학습 후 (예시 값)</div><div class="bars">${bar('ID 260 (␣+…)',.31,true)}${bar('ID 37 (!)',.12)}${bar('ID 269 (..)',.09)}${bar('ID 14 (줄바꿈)',.05)}</div></div></div>`,
+    apply(s){ s.layer = 'out'; s.shapes.out = '(1, 300)'; } },
+  { phase:'생성', title:'13. 가장 큰 것을 골라 끝에 붙인다 (greedy)',
+    what:'확률이 가장 큰 ID 260을 골라 입력 끝에 붙인다. 입력이 (1, 8) → (1, 9)가 된다.',
+    why:'모델 한 번은 "다음 하나"만 예측한다. 붙여야 그다음 것을 예측할 재료가 생긴다. 가장 큰 것만 고르는 방식을 greedy라고 한다 (temperature·top-k로 무작위성을 넣는 방법은 교재 5.3).',
+    ifnot:'다음 반복에서 모델이 같은 8개 token만 보고 같은 답을 또 낸다. 문장이 늘지 않는다.',
+    code:['// 점수가 가장 큰 token 하나를 고른다 (B, 1) 모양 유지', '!// → [[260]]', '// idx 뒤에 이어 붙인다: (1, 8) → (1, 9)'],
+    panel:() => `<div class="box-title">붙인 token</div><div class="tokens"><div class="tok new"><span class="piece">␣+좋①</span><span class="id">260</span><span class="hx">20 EC</span></div></div>
+      <p style="margin-top:12px">260은 "띄어쓰기 + 한글 첫 byte"라서 아직 완전한 글자가 아니다. 괜찮다. 글자로 바꾸는 decode는 맨 마지막에 한 번만 한다.</p>`,
+    apply(s){ s.tokens = PROMPT.concat([260]); s.newFrom = 8; s.shapes.tok = '(1, 9)'; } },
+  { phase:'생성', title:'14. 반복하고, 길면 자르고, 마지막에 글자로 바꾼다',
+    what:'12~13을 반복할 때마다 모델 전체를 처음부터 다시 실행한다. 7번 반복하면 15개 token이 되고, decode하면 "이 영화 정말 좋았다!"가 된다.',
+    why:'모델은 이전 실행을 기억하지 않아서 매번 지금까지의 글 전체를 다시 받는다. 입력이 32개를 넘으면 위치 표에 없는 자리가 생기므로 뒤쪽 32개만 잘라 넣는다.',
+    ifnot:'자르지 않으면 33번째 위치에서 pos_emb 표 범위를 벗어나 오류가 난다. generate_text_simple은 eos 검사 없이 max_new_tokens만큼 반복하고, 제공된 train.generate()는 eos_id를 주면 <eos>에서 멈출 수 있다.',
+    code:['// max_new_tokens번 반복: 뒤쪽 context_size(32)개만 잘라 넣고 12~13단계', '!tokenizer.decode(ids)  // → "이 영화 정말 좋았다!" (제공 코드)'],
+    panel:() => `<div class="box-title">완성된 글</div><p style="font-size:24px;font-weight:700;margin:0 0 12px">이 영화 정말 좋았다!</p><p class="small muted">아래 token 줄에서 노란 것이 생성으로 붙은 7개다. "좋" 같은 글자는 여러 token에 걸쳐 있지만 decode가 byte를 모두 이은 뒤 해석하므로 올바르게 나온다.</p>`,
+    apply(s){ s.tokens = FULL.slice(); s.shapes.tok = '(1, 15)'; } },
+
+  /* ---------- 학습 ---------- */
+  { phase:'학습', title:'15. 같은 문장이 학습 데이터라면: 한 칸 밀어 정답을 만든다',
+    what:'이번엔 "이 영화 정말 좋았다!"가 학습용 텍스트라고 하자. 앞 14개가 input, 한 칸 민 뒤 14개가 target(정답)이다. 위치마다 "바로 다음 token"이 정답이다.',
+    why:'정답을 사람이 달 필요가 없다. 그래서 레이블 없는 텍스트만으로 사전 학습할 수 있다 (자기 지도 학습). 실제 Smoke 학습은 긴 텍스트를 32칸 창으로 잘라 4개씩(batch) 넣는다.',
+    ifnot:'',
+    code:['!input  = ids[0:14]  // Day 3: 슬라이딩 윈도로 만든다', '!target = ids[1:15]  // 한 칸 shift'],
+    panel:() => `<p>위치 0의 정답은 위치 1의 token, 위치 13의 정답은 위치 14의 token이다. forward 한 번으로 <b>14개 문제를 동시에</b> 푼다.</p><p class="small muted">아래 token 줄: 위는 input, 초록은 target.</p>`,
+    apply(s){ s.tokens = FULL.slice(0, 14); s.targets = FULL.slice(1); s.newFrom = 99; s.shapes = {}; fwd(14, s);
+      s.shapes.head = '(1, 14, 300)'; s.layer = 'tok'; } },
+  { phase:'학습', title:'16. cross entropy loss: 정답 확률이 낮을수록 벌점',
+    what:'위치마다 "정답 token에 준 확률"을 보고 −ln(확률)을 계산해 평균 낸다. 이것이 loss다. 학습 전에는 정답 확률이 약 1/300이라 loss ≈ ln(300) ≈ 5.70이다.',
+    why:'정답 확률 1이면 벌점 0, 확률이 0에 가까울수록 벌점이 커진다. 이 숫자 하나를 줄이는 것이 학습의 목표다.',
+    ifnot:'첫 loss가 5.70 근처가 아니면(예: 0 근처) 미래를 보는 등 연결이 잘못된 것이다. Day 7에서 이걸 먼저 확인한다.',
+    code:['// Day 7 calc_loss_batch: logits (B, T, 300), target (B, T)', '!// F.cross_entropy는 (N, 300)과 (N,)을 받으므로 N = B*T로 펼쳐 넘긴다'],
+    panel:() => `<div class="table-wrap"><table><tr><th>위치</th><th>정답 ID</th><th>정답 확률</th><th>−ln(확률)</th></tr>
+      <tr><td>0</td><td>260</td><td>0.0033 (학습 전)</td><td>5.70</td></tr>
+      <tr><td>0</td><td>260</td><td>0.40 (학습 후 예시)</td><td>0.92</td></tr>
+      <tr><td>0</td><td>260</td><td>1.00 (완벽)</td><td>0.00</td></tr></table></div>`,
+    apply(s){ s.layer = 'out'; s.outLabel = 'cross_entropy → loss'; s.shapes.out = '() 숫자 1개'; } },
+  { phase:'학습', title:'17. 역전파와 가중치 갱신',
+    what:'loss.backward()가 140,160개 파라미터 각각에 대해 "이 값을 어느 방향으로 바꾸면 loss가 줄어드는지"(gradient)를 계산한다. optimizer.step()이 그 방향으로 조금씩 값을 바꾼다. 이것을 batch마다 반복한다.',
+    why:'학습이란 embedding 표, attention·FeedForward 가중치, out_head 같은 숫자를 loss가 줄어드는 쪽으로 조금씩 고치는 일이다. 사람이 고르는 규칙은 없다.',
+    ifnot:'zero_grad()를 빼면 이전 batch의 gradient가 계속 더해져 엉뚱한 방향으로 간다.',
+    code:['!optimizer.zero_grad()  // 이전 gradient 지우기', 'loss = calc_loss_batch(...)', '!loss.backward()  // gradient 계산', '!optimizer.step()  // 가중치 갱신 (train_model_simple, 제공 코드)'],
+    panel:() => `<div class="box-title">한 번의 학습 반복</div><div class="pipe"><span>batch 꺼내기</span><i>→</i><span>forward</span><i>→</i><span>loss</span><i>→</i><span>backward</span><i>→</i><span>step</span><i>↺</i></div>
+      <p style="margin-top:12px">Day 7의 tiny-batch overfit 검사: 작은 batch 하나만 반복하면 loss가 뚜렷하게 내려가야 한다. 안 내려가면 계산 연결이나 gradient가 끊긴 것이다.</p>`,
+    apply(s){ s.layer = null; } },
+  { phase:'학습', title:'18. 평가: 처음 보는 데이터로 확인한다',
+    what:'중간중간 학습에 쓰지 않은 validation 텍스트로 loss를 잰다. 이때 model.eval()로 dropout을 끄고, torch.no_grad()로 gradient 계산을 생략한다. 끝나면 model.train()으로 돌아간다.',
+    why:'train loss는 외우기만 해도 내려간다. 처음 보는 글에서도 loss가 내려가야 진짜 배운 것이다.',
+    ifnot:'train loss는 계속 내려가는데 val loss가 올라가면 과적합(외우기)이다. eval 모드를 안 켜면 dropout이 섞여 평가값이 흔들린다.',
+    code:['!model.eval()', '!with torch.no_grad():', '    val_loss = calc_loss_loader(val_loader, model, device)', 'model.train()'],
+    panel:() => `<div class="two"><div><b>model.train()</b><p class="small">dropout 켜짐, gradient 계산</p></div><div><b>model.eval() + no_grad</b><p class="small">dropout 꺼짐, gradient 계산 안 함 (빠르고 메모리 적음)</p></div></div>`,
+    apply(s){} },
+
+  /* ---------- 분류 ---------- */
+  { phase:'분류', title:'19. 출력층을 300칸에서 2칸으로 바꾼다',
+    what:'사전 학습한 모델의 모든 파라미터를 먼저 동결(학습 안 함)한다. 그다음 out_head를 Linear(64, 2)로 새로 만들고, 새 out_head·마지막 Block·final_norm만 학습하게 푼다.',
+    why:'감성 분류는 300개 token 중 고르기가 아니라 부정(0)/긍정(1) 중 고르기다. 언어 이해는 사전 학습한 층에 이미 들어 있으니, 위쪽 일부만 작업에 맞게 고친다.',
+    ifnot:'전부 처음부터 학습하면 작은 레이블 데이터만으로는 언어 이해를 배우기 어렵다. 전부 풀면 계산이 많고 사전 학습한 지식이 망가질 수 있다.',
+    code:['// Day 8 prepare_for_classification', '!// ① 모든 parameter 동결 → ② out_head를 (64 → 2)로 교체', '// ③ 새 out_head, 마지막 TransformerBlock, final_norm만 학습'],
+    panel:() => `<p>왼쪽 그림의 <span class="train-tag frz">동결</span> / <span class="train-tag lrn">학습</span> 표시를 보자. 데이터는 <code>nsmc_sentiment_*.jsonl</code> (리뷰 + label 0/1)이다.</p>`,
+    apply(s){ s.headCls = true; s.frozen = true; s.targets = null; s.outLabel = null; s.layer = 'head'; s.tokens = []; s.shapes = {}; } },
+  { phase:'분류', title:'20. 마지막 non-pad 위치의 점수로 판정한다',
+    what:'리뷰를 길이 18로 맞추려고 뒤에 <pad>(0)를 3개 붙였다. 출력은 (1, 18, 2)인데, 마지막 유효 token(위치 14, "!")의 점수 2개만 꺼낸다. softmax하면 긍정 82%다 (예시 값).',
+    why:'causal 모델에서 리뷰 전체를 본 위치는 마지막 유효 token이다. 교재는 [:, -1, :]을 쓰지만 이 과제는 padding이 있어 마지막 non-pad 위치를 고른다.',
+    ifnot:'위치 17(<pad>)을 읽으면 padding 자리의 출력을 쓰게 된다. 같은 리뷰도 padding 길이에 따라 결과가 달라진다.',
+    code:['// Day 8 last_token_logits: (1, 18, 2)에서 샘플마다 마지막 non-pad 위치를 고른다', '!// → (1, 2): 위치 14의 [-0.4, 1.1] (예시)', '// softmax → 부정 18%, 긍정 82%'],
+    panel:() => `<div class="box-title">마지막 non-pad 위치의 점수 (예시 값)</div><div class="bars">${bar('0 부정', .18)}${bar('1 긍정', .82, true)}</div>`,
+    apply(s){ s.tokens = FULL.concat([0, 0, 0]); s.pick = 14; s.layer = 'out';
+      Object.assign(s.shapes, { tok:'(1, 18)', te:'(1, 18, 64)', pe:'(18, 64)', add:'(1, 18, 64)', b1:'(1, 18, 64)', b2:'(1, 18, 64)', fn:'(1, 18, 64)', head:'(1, 18, 2)', out:'(1, 2)' }); } },
+];
+
+/* ===== 누적 상태 계산 ===== */
+const states = [];
+steps.reduce((prev, st) => { const s = structuredClone(prev); st.apply(s); states.push(s); return s; }, initial);
+
+function codeHTML(lines){
+  return lines.map(l => { const i = l.indexOf('//');
+    return `<span class="ln${l.startsWith('!') ? ' hl' : ''}">` +
+      (i < 0 ? esc(l.replace(/^!/,'')) : esc(l.slice(0,i).replace(/^!/,'')) + `<span class="cm">${esc(l.slice(i))}</span>`) + '</span>'; }).join('');
+}
+
+function maskHTML(n, causal, labels){
+  const lab = i => labels ? esc(labels[i]) : i;
+  let h = `<div class="mask-grid" style="grid-template-columns:repeat(${n + 1},auto)"><span class="hd"></span>`;
+  for (let j = 0; j < n; j++) h += `<span class="hd">${lab(j)}</span>`;
+  for (let i = 0; i < n; i++) {
+    h += `<span class="hd">${lab(i)}</span>`;
+    for (let j = 0; j < n; j++) h += (!causal || j <= i) ? '<span class="ok">○</span>' : '<span class="no">×</span>';
+  }
+  return h + '</div>';
+}
+
+function stackHTML(s){
+  const learn = id => ['b2','fn','head'].includes(id), frz = id => ['te','pe','b1'].includes(id);
+  return `<div class="box-title">모델 층 쌓기 (Smoke 설정)</div><div class="stack">` + LAYERS.map(([id, nm, inModel]) => {
+    let name = nm;
+    if (id === 'head' && s.headCls) name = 'out_head  Linear(64, 2)';
+    if (id === 'out') name = s.outLabel || (s.headCls ? '마지막 non-pad 위치' : nm);
+    const tag = s.frozen && inModel ? (learn(id) ? '<span class="tag train-tag lrn">학습</span>' : frz(id) ? '<span class="tag train-tag frz">동결</span>' : '') : '';
+    return (id === 'te' ? '<p class="model-label">GPTModel.forward</p>' : '') +
+      `<div class="layer ${inModel ? 'in-model' : ''} ${s.layer === id ? 'on' : ''}"><span class="nm">${esc(name)}</span><span class="sh">${s.shapes[id] || '—'}</span>${tag}</div>`;
+  }).join('') + '</div>';
+}
+
+function tokRow(ids, cls, s){
+  return `<div class="tokens">${ids.map((id, i) => `<div class="tok ${kind(id) === 'merge' ? 'merge' : ''} ${cls || ''} ${id === 0 ? 'pad' : ''} ${i >= s.newFrom && !cls ? 'new' : ''} ${s.pick === i && !cls ? 'pick' : ''}"><span class="piece">${esc(label(id))}</span><span class="id">${id}</span></div>`).join('')}</div>`;
+}
+function tokensHTML(s){
+  if (!s.tokens.length) return '<div class="box-title">token 줄</div><p class="empty">아직 token이 없다</p>';
+  return `<div class="box-title">${s.targets ? 'input (모델에 넣는 token)' : '입력 token (idx[0]) · 위치 0부터'}</div>${tokRow(s.tokens, '', s)}` +
+    (s.targets ? `<div class="row-label">target (한 칸 민 정답)</div>${tokRow(s.targets, 'tgt', s)}` : '');
+}
+
+function renderStage(s, prev){
+  const parts = { stack: stackHTML(s), panel: steps[idx].panel(s), tokens: tokensHTML(s) };
+  const old = prev ? { stack: stackHTML(prev), tokens: tokensHTML(prev) } : {};
+  const ch = k => prev && old[k] !== undefined && old[k] !== parts[k] ? 'changed' : '';
+  document.getElementById('stage').innerHTML = `<div class="card">
+    <div class="sim"><div class="${ch('stack')}">${parts.stack}</div><div class="panel changed">${parts.panel}</div></div>
+    <div class="${ch('tokens')}" style="margin-top:16px">${parts.tokens}</div>
+    <div class="legend"><span class="chip">byte token</span><span class="chip a">merge token / 모델 층</span><span class="chip data">지금 층 · 새 token · 고른 것</span><span class="chip b">정답(target) · 학습되는 층</span><span class="chip warn">× 가린 미래</span></div>
+  </div>`;
+}
+
+/* ===== 자가 점검 ===== */
+console.assert(PROMPT.length === 8 && FULL.length === 15, 'token 수');
+console.assert(FULL.every(id => TOK[id]), 'TOK 표에 모든 id');
+console.assert(Math.abs(Math.log(300) - 5.70) < 0.01, 'ln(300)');
+console.assert(Math.abs(Math.exp(1.1) / (Math.exp(1.1) + Math.exp(-0.4)) - 0.82) < 0.01, 'softmax 예시');
+console.assert(Math.abs(-Math.log(0.4) - 0.92) < 0.01, '-ln 0.4');
+{ const s = states[14]; console.assert(s.tokens.slice(1).every((t, i) => t === s.targets[i]), 'shift by one'); }
+
+/* ===== 7번 개념: attention 손계산 (T=3, D=2). 값은 여기서 실제로 계산한다 ===== */
+const AQ = [[1,0],[1,1],[0,1]], AK = [[1,0],[1,1],[0,1]], AV = [[1,0],[0,1],[1,1]];
+function attention(scale, mask){
+  const S = AQ.map(q => AK.map(k => q[0]*k[0] + q[1]*k[1]));
+  const Sc = S.map(r => r.map(x => scale ? x / Math.SQRT2 : x));
+  const M = Sc.map((r, i) => r.map((x, j) => mask && j > i ? -Infinity : x));
+  const W = M.map(r => { const m = Math.max(...r); const e = r.map(x => Math.exp(x - m)); const z = e.reduce((a, b) => a + b); return e.map(x => x / z); });
+  const C = W.map(w => [0, 1].map(d => w.reduce((a, wj, j) => a + wj * AV[j][d], 0)));
+  return { S, Sc, M, W, C };
+}
+const fmt = x => x === -Infinity ? '−∞' : (Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : x.toFixed(2));
+function matHTML(m, cols){
+  return `<table class="mat"><tr><th></th>${cols.map(c => `<th>${c}</th>`).join('')}</tr>` +
+    m.map((r, i) => `<tr><th>위치 ${i}</th>${r.map(x => `<td class="${x === -Infinity ? 'inf' : x === 0 ? 'zero' : ''}">${fmt(x)}</td>`).join('')}</tr>`).join('') + '</table>';
+}
+let attnScale = true, attnMask = true;
+function renderAttn(){
+  const r = attention(attnScale, attnMask), pos = ['0','1','2'], dim = ['d0','d1'];
+  const box = (t, body, skip) => `<div class="mat-box ${skip ? 'skip' : ''}"><div class="box-title">${t}</div>${body}</div>`;
+  const w1 = r.W[1];
+  document.getElementById('attnView').innerHTML = `<div class="mats">
+    ${box('입력 Q (Query)', matHTML(AQ, dim))}${box('입력 K (Key)', matHTML(AK, dim))}${box('입력 V (Value)', matHTML(AV, dim))}
+    ${box('① 점수 S = Q·Kᵀ', matHTML(r.S, pos))}
+    ${box(attnScale ? '② ÷ √2 (D=2)' : '② 나누기 건너뜀', matHTML(r.Sc, pos), !attnScale)}
+    ${box(attnMask ? '③ 미래 칸 = −∞' : '③ mask 없음', matHTML(r.M, pos), !attnMask)}
+    ${box('④ softmax → weight (행 합 1)', matHTML(r.W, pos))}
+    ${box('⑤ weight·V = context', matHTML(r.C, dim))}
+  </div>
+  <p class="attn-note"><b>위치 1 행 읽기:</b> weight [${w1.map(fmt).join(', ')}] → context = ${fmt(w1[0])}·V₀ + ${fmt(w1[1])}·V₁ + ${fmt(w1[2])}·V₂ = [${r.C[1].map(fmt).join(', ')}]. 위치 1은 자기 자신(점수 2)을 가장 많이 참고한다.${attnMask ? '' : ' <span style="color:var(--warn)">mask가 꺼져 위치 0, 1이 미래(위치 2)를 보고 있다.</span>'}</p>`;
+  for (const [id, on, name] of [['attnScale', attnScale, '√D로 나누기'], ['attnMask', attnMask, 'causal mask']]) {
+    const b = document.getElementById(id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = `${name}: ${on ? '켬' : '끔'}`;
+  }
+}
+document.getElementById('attnScale').onclick = () => { attnScale = !attnScale; renderAttn(); };
+document.getElementById('attnMask').onclick = () => { attnMask = !attnMask; renderAttn(); };
+renderAttn();
+{ // python으로 미리 계산한 값과 대조
+  const near = (a, b) => Math.abs(a - b) < 1e-3, r = attention(true, true), u = attention(false, false);
+  console.assert(near(r.W[1][0], .330) && near(r.W[1][1], .670) && r.W[0][0] === 1, 'attn weight');
+  console.assert(near(r.C[2][0], .599) && near(r.C[2][1], .802), 'attn context');
+  console.assert(near(u.W[1][1], .576) && r.W.every(w => near(w.reduce((a, b) => a + b), 1)), 'unscaled / row sum');
+}
+
+/* ===== 6번 개념: Transformer 클릭형 구조도 ===== */
+// kind: gpt = GPT가 그대로 쓰는 단계, enc = 인코더 전용(BERT가 씀), nogpt = GPT·BERT 모두 없음
+const TF = [
+  { n:'①', side:'enc', kind:'enc', name:'원문 입력', task:'번역할 문장 받기',
+    what:'"나는 영화를 봤다"처럼 번역할 원문 전체를 받는다.', why:'번역의 재료다. 인코더는 이 문장을 처음부터 끝까지 한꺼번에 본다.',
+    gpt:'GPT에는 원문 입력이 따로 없다. 이어 쓸 글 자체가 ⑦ 디코더 입력이다.', where:'—' },
+  { n:'②', side:'enc', kind:'enc', name:'토큰화', task:'글 → 정수 ID',
+    what:'문장을 token으로 쪼개고 token마다 번호를 붙인다.', why:'신경망은 숫자만 계산한다.',
+    gpt:'같은 작업이 ⑧에서 일어난다.', where:'Day 2 src/bpe.py' },
+  { n:'③', side:'enc', kind:'enc', name:'embedding + 위치 정보', task:'ID → 벡터',
+    what:'ID로 표에서 벡터(원 논문은 숫자 512개)를 꺼내고 위치 정보를 더한다. 원 논문은 위치 정보를 sin·cos 공식으로 계산한 고정값으로 썼다.', why:'의미를 여러 숫자로 담고, 순서를 모르는 attention에 몇 번째 token인지 알려 준다.',
+    gpt:'⑧과 같다. GPT와 우리 과제는 위치 정보를 학습되는 표(pos_emb)로 쓴다.', where:'Day 3·7 tok_emb, pos_emb' },
+  { n:'④', side:'enc', kind:'enc', block:true, name:'self-attention (양방향) + Add & Norm', task:'token끼리 참고',
+    what:'각 token이 문장 전체(앞뒤 모두)의 token과 관련도를 계산해 정보를 섞는다. 예: "봤다"가 "영화를"을 많이 참고한다. 결과에 입력을 더하고(Add, shortcut) LayerNorm으로 값 범위를 맞춘다(Norm).', why:'단어의 뜻은 문맥에 따라 정해진다. 원문은 이미 다 주어졌으니 뒤쪽을 봐도 커닝이 아니다.',
+    gpt:'GPT는 ⑨처럼 앞쪽만 본다. BERT는 이 양방향 attention을 그대로 쓴다.', where:'Day 4~5 attention, Day 6 shortcut·LayerNorm' },
+  { n:'⑤', side:'enc', kind:'enc', block:true, name:'FeedForward + Add & Norm', task:'token 혼자 가공',
+    what:'token 하나씩 따로 512 → 2048 → 512로 넓혔다 줄이며 비선형 변환한다. 다시 shortcut과 LayerNorm.', why:'attention이 모아 온 정보를 위치별로 가공한다. 비선형이 없으면 층을 쌓아도 직선 계산 하나와 같다.',
+    gpt:'⑪과 같다.', where:'Day 6 FeedForward' },
+  { n:'⑥', side:'enc', kind:'enc', name:'인코더 출력', task:'문맥 메모 넘기기',
+    what:'④⑤ 블록을 N번(원 논문 6번) 쌓은 결과다. 원문 token마다 문장 전체 문맥이 반영된 벡터가 하나씩 나온다. 이것이 ⑩ cross-attention의 Key·Value가 된다.', why:'디코더가 번역하면서 원문을 참고할 재료다.',
+    gpt:'GPT에는 없다. BERT는 이 출력을 분류 같은 작업에 쓴다.', where:'—', link:'→ ⑩으로 전달' },
+  { n:'⑦', side:'dec', kind:'gpt', name:'지금까지 쓴 번역', task:'디코더 입력',
+    what:'시작 신호 <bos>와 지금까지 생성한 단어들. 예: "<bos> I watched".', why:'다음 단어는 앞 단어에 자연스럽게 이어져야 한다.',
+    gpt:'GPT의 입력이 바로 이것이다: 이어 쓸 글 전체.', where:'Day 7 idx' },
+  { n:'⑧', side:'dec', kind:'gpt', name:'토큰화 + embedding + 위치', task:'②③과 같은 작업',
+    what:'번역문을 token ID로 바꾸고, 벡터를 꺼내 위치 정보를 더한다.', why:'②③과 같다.',
+    gpt:'그대로 쓴다 (tok_emb + pos_emb).', where:'Day 2·3·7' },
+  { n:'⑨', side:'dec', kind:'gpt', block:true, name:'masked self-attention + Add & Norm', task:'자기 글의 앞쪽만 참고',
+    what:'번역문 안에서 각 위치가 자기와 앞쪽만 보도록 미래 칸을 −∞로 가린다 (causal mask). 예: "watched"는 "<bos>", "I", "watched"만 본다.', why:'학습 때는 정답 번역문을 한꺼번에 넣으므로, 가리지 않으면 뒤 단어(정답)를 커닝한다.',
+    gpt:'그대로 쓴다. GPT 블록의 앞 절반이다.', where:'Day 4~5 attention + mask, Day 6' },
+  { n:'⑩', side:'dec', kind:'nogpt', block:true, name:'cross-attention + Add & Norm', task:'원문 참고',
+    what:'Query는 디코더(⑨의 결과)에서, Key·Value는 인코더 출력 ⑥에서 가져온다. "지금 쓸 단어에 원문의 어느 부분이 중요한가"를 계산한다. 예: "a movie"를 쓸 차례에 "영화를"을 많이 참고한다.', why:'번역은 원문을 봐야 한다. 인코더와 디코더를 잇는 유일한 다리다.',
+    gpt:'GPT에는 없다. 참고할 원문(인코더)이 없고 자기 글만 이어 쓰기 때문이다.', where:'과제에 없음', link:'◀ ⑥에서 받음' },
+  { n:'⑪', side:'dec', kind:'gpt', block:true, name:'FeedForward + Add & Norm', task:'token 혼자 가공',
+    what:'⑤와 같은 작업이다.', why:'⑤와 같다.',
+    gpt:'그대로 쓴다. GPT 블록의 뒤 절반이다.', where:'Day 6 FeedForward' },
+  { n:'⑫', side:'dec', kind:'gpt', name:'Linear → softmax', task:'단어 점수 → 확률',
+    what:'⑨~⑪ 블록을 N번 쌓은 뒤, 마지막 벡터를 vocabulary 크기의 점수(logits)로 바꾸고 softmax로 확률을 만든다.', why:'다음 단어는 vocabulary 중 하나라서 단어마다 점수가 필요하다.',
+    gpt:'그대로 쓴다 (final_norm → out_head).', where:'Day 7 GPTModel.forward' },
+  { n:'⑬', side:'dec', kind:'gpt', name:'선택 후 반복', task:'자기 회귀',
+    what:'확률에서 하나를 골라 ⑦ 입력 끝에 붙이고 디코더를 다시 실행한다. "I watched" → "a" → "I watched a" → "movie" → … <eos>가 나오면 멈춘다 (번역 모델은 학습 데이터 문장 끝마다 <eos>가 있어 이걸 배운다).', why:'모델 한 번 실행은 다음 단어 하나만 낸다.',
+    gpt:'반복 방식은 그대로 쓴다. 단 우리 과제는 학습 텍스트에 <eos>가 없어 정한 개수(max_new_tokens)를 채우면 끝난다.', where:'Day 7 generate_text_simple' },
+];
+let tfIdx = 0;
+function tfBtn(st, i){
+  return `<button type="button" class="tfm-st ${st.kind === 'gpt' ? 'gpt' : st.kind === 'nogpt' ? 'nogpt' : ''} ${i === tfIdx ? 'on' : ''}" data-i="${i}" aria-pressed="${i === tfIdx}"><span class="n">${st.n}</span><span class="t">${esc(st.name)}<span class="s">${esc(st.task)}</span></span></button>` +
+    (st.link ? `<div class="tfm-link">${st.link}</div>` : '');
+}
+function renderTf(){
+  const col = (side, title, cls) => {
+    const list = TF.map((st, i) => [st, i]).filter(([st]) => st.side === side);
+    let h = `<div class="tfm-col ${cls}"><div class="tfm-h">${title}</div>`, open = false;
+    for (const [st, i] of list) {
+      if (st.block && !open) { h += `<div class="tfm-group"><div class="tfm-group-h">${side === 'enc' ? '인코더' : '디코더'} 블록 × N (원 논문 6)</div>`; open = true; }
+      if (!st.block && open) { h += '</div>'; open = false; }
+      h += tfBtn(st, i);
+    }
+    return h + (open ? '</div>' : '') + '</div>';
+  };
+  document.getElementById('tfMap').innerHTML = col('enc', '인코더 쪽 · 원문 이해 (BERT가 씀)', 'enc') + col('dec', '디코더 쪽 · 한 단어씩 쓰기 (GPT가 씀)', 'dec');
+  const st = TF[tfIdx];
+  document.getElementById('tfDetail').innerHTML = `<h4>${st.n} ${esc(st.name)} — ${esc(st.task)}</h4><dl class="explain">
+    <dt>무슨 작업</dt><dd>${esc(st.what)}</dd><dt>왜</dt><dd>${esc(st.why)}</dd>
+    <dt>GPT에서는</dt><dd>${esc(st.gpt)}</dd><dt>과제 위치</dt><dd>${esc(st.where)}</dd></dl>`;
+  document.getElementById('tfCount').textContent = `${tfIdx + 1} / ${TF.length}`;
+  document.getElementById('tfPrev').disabled = tfIdx === 0;
+  document.getElementById('tfNext').disabled = tfIdx === TF.length - 1;
+}
+document.getElementById('tfMap').onclick = e => { const b = e.target.closest('.tfm-st'); if (b) { tfIdx = +b.dataset.i; renderTf(); } };
+document.getElementById('tfPrev').onclick = () => { tfIdx = Math.max(0, tfIdx - 1); renderTf(); };
+document.getElementById('tfNext').onclick = () => { tfIdx = Math.min(TF.length - 1, tfIdx + 1); renderTf(); };
+renderTf();
+console.assert(TF.length === 13 && TF.filter(s => s.kind === 'nogpt').length === 1, 'TF 단계 수');
+
+/* ===== BERT vs GPT mask ===== */
+const W4 = ['이','영화','정말','좋았다'];
+document.getElementById('maskBert').innerHTML = maskHTML(4, false, W4);
+document.getElementById('maskGpt').innerHTML = maskHTML(4, true, W4);
+
+/* ===== 컨트롤 ===== */
+const phaseNames = [...new Set(steps.map(s => s.phase))];
+document.getElementById('phases').innerHTML = phaseNames.map(p => `<button type="button" data-p="${p}">${p}</button>`).join('');
+document.getElementById('phases').onclick = e => { const p = e.target.dataset.p; if (p) { stop(); go(steps.findIndex(s => s.phase === p)); } };
+document.querySelectorAll('.jump').forEach(b => b.onclick = () => { stop(); go(+b.dataset.step); document.getElementById('stepTitle').scrollIntoView({ behavior:'smooth', block:'start' }); });
+
+let idx = 0, timer = null;
+function go(i){
+  idx = Math.max(0, Math.min(steps.length - 1, i));
+  const st = steps[idx];
+  document.getElementById('stepCount').textContent = `${idx + 1} / ${steps.length}`;
+  document.getElementById('progressBar').style.width = `${(idx + 1) / steps.length * 100}%`;
+  document.querySelectorAll('#phases button').forEach(b => b.classList.toggle('on', b.dataset.p === st.phase));
+  document.getElementById('stepTitle').textContent = st.title;
+  document.getElementById('explain').innerHTML =
+    `<dt>무슨 일이</dt><dd>${esc(st.what)}</dd><dt>왜</dt><dd>${esc(st.why)}</dd>` +
+    (st.ifnot ? `<dt class="ifnot">안 하면</dt><dd>${esc(st.ifnot)}</dd>` : '');
+  const code = document.getElementById('stepCode');
+  code.hidden = !st.code.length; code.innerHTML = codeHTML(st.code);
+  renderStage(states[idx], idx > 0 ? states[idx - 1] : null);
+  document.getElementById('btnFirst').disabled = document.getElementById('btnPrev').disabled = idx === 0;
+  document.getElementById('btnNext').disabled = idx === steps.length - 1;
+}
+function stop(){ clearInterval(timer); timer = null; document.getElementById('btnPlay').textContent = '▶ 자동재생'; }
+document.getElementById('btnFirst').onclick = () => { stop(); go(0); };
+document.getElementById('btnPrev').onclick = () => { stop(); go(idx - 1); };
+document.getElementById('btnNext').onclick = () => { stop(); go(idx + 1); };
+document.getElementById('btnPlay').onclick = () => {
+  if (timer) return stop();
+  if (idx === steps.length - 1) go(0);
+  document.getElementById('btnPlay').textContent = '⏸ 일시정지';
+  timer = setInterval(() => idx >= steps.length - 1 ? stop() : go(idx + 1), 6000);
+};
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select')) return;
+  if (e.key === 'ArrowRight') { stop(); go(idx + 1); }
+  if (e.key === 'ArrowLeft') { stop(); go(idx - 1); }
+});
+go(0);
+</script>
+</body>
+</html>

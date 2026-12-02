@@ -30,6 +30,10 @@ class TestGetPairCounts:
 
 
 class TestMergePair:
+    def test_empty_input(self):
+        from bpe import merge_pair
+        assert merge_pair([], (1, 2), 99) == []
+
     def test_basic_merge(self):
         """(1,2)를 99로 치환하면 [1,2,1,2,3] -> [99,99,3]."""
         from bpe import merge_pair

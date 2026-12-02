@@ -10,6 +10,7 @@ train은 이 두 함수로 "가장 자주 붙어 나오는 pair를 새 token으�
 손으로 검산할 수 있으니, 막히면 tests/test_bpe.py의 예시를 종이에 써 보세요.
 """
 import json
+from collections import Counter
 from pathlib import Path
 
 PAD_TOKEN, UNK_TOKEN, BOS_TOKEN, EOS_TOKEN = "<pad>", "<unk>", "<bos>", "<eos>"
@@ -29,7 +30,7 @@ def get_pair_counts(ids: list[int]) -> dict[tuple[int, int], int]:
 
     힌트: zip(ids, ids[1:])를 쓰면 인접 쌍을 순회할 수 있습니다.
     """
-    raise NotImplementedError("get_pair_counts를 구현하세요.")
+    return dict(Counter(zip(ids, ids[1:])))
 
 
 def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
@@ -45,7 +46,17 @@ def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
     - 왼쪽부터 훑으면서 매칭되면 두 칸을 건너뜁니다. 겹쳐서 치환하면 안 됩니다.
     - 입력 리스트를 제자리에서 수정하지 말고 새 리스트를 반환하세요.
     """
-    raise NotImplementedError("merge_pair를 구현하세요.")
+    new_arr = []
+    id_idx = 0
+    while id_idx < len(ids):
+        if id_idx + 1 < len(ids) and ids[id_idx] == pair[0] and ids[id_idx + 1] == pair[1]:
+            new_arr.append(new_id)
+            id_idx += 2
+        else:
+            new_arr.append(ids[id_idx])
+            id_idx += 1
+
+    return new_arr
 
 
 class BPETokenizer:
@@ -96,7 +107,20 @@ class BPETokenizer:
         self._init_special_tokens()
         ids = [b + BYTE_OFFSET for b in corpus.encode("utf-8")]
         while len(self.id_to_token) < self.vocab_size:
-            raise NotImplementedError("BPETokenizer.train의 병합 루프를 구현하세요.")
+            counts = get_pair_counts(ids)
+            if not counts:
+                break
+
+            pair = max(counts, key=lambda p: (counts[p], -p[0], -p[1]))
+            if counts[pair] < 2:
+                break
+
+            new_id = len(self.id_to_token)
+            new_token_bytes = self.id_to_token[pair[0]] + self.id_to_token[pair[1]]
+            self.id_to_token[new_id] = new_token_bytes
+            self.token_to_id[new_token_bytes] = new_id
+            self.merges.append(pair)
+            ids = merge_pair(ids, pair, new_id)
         return self
 
     def save(self, path):
