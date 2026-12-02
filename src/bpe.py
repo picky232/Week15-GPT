@@ -29,6 +29,11 @@ def get_pair_counts(ids: list[int]) -> dict[tuple[int, int], int]:
 
     힌트: zip(ids, ids[1:])를 쓰면 인접 쌍을 순회할 수 있습니다.
     """
+    count = {}
+    for f, t in zip(ids, ids[1:]):
+        count[(f,t)] = count.get((f,t), 0) + 1
+        
+    return count
     raise NotImplementedError("get_pair_counts를 구현하세요.")
 
 
@@ -45,6 +50,23 @@ def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
     - 왼쪽부터 훑으면서 매칭되면 두 칸을 건너뜁니다. 겹쳐서 치환하면 안 됩니다.
     - 입력 리스트를 제자리에서 수정하지 말고 새 리스트를 반환하세요.
     """
+    merge_list = []
+    flag  = False
+    
+    for cur, nxt in zip(ids, ids[1:]):
+        if(flag == True):
+            flag = False
+            continue
+        if((cur, nxt) == pair):
+            flag = True
+            merge_list.append(new_id)
+        else:
+            merge_list.append(cur)
+            
+    if(flag == False):
+        merge_list.append(ids[-1])
+
+    return merge_list
     raise NotImplementedError("merge_pair를 구현하세요.")
 
 
@@ -96,7 +118,22 @@ class BPETokenizer:
         self._init_special_tokens()
         ids = [b + BYTE_OFFSET for b in corpus.encode("utf-8")]
         while len(self.id_to_token) < self.vocab_size:
-            raise NotImplementedError("BPETokenizer.train의 병합 루프를 구현하세요.")
+            counts = get_pair_counts(ids)
+            if not counts: break
+        
+            pair = max(counts, key=lambda p: (counts[p], -p[0], -p[1])) # max pair(a,b)
+            
+            if(counts[pair] < 2): break # freq < 2
+
+            idx = len(self.id_to_token) # 현재 등록되어있는 voc 개수
+
+            new_token_bytes = self.id_to_token.get(pair[0]) + self.id_to_token.get(pair[1]) # 토큰 두개 bytes 합치기
+            
+            self.id_to_token[idx] = new_token_bytes
+            self.token_to_id[new_token_bytes] = idx
+            self.merges.append(pair)
+            
+            ids = merge_pair(ids, pair, idx) #ids merge 한걸로 갱신
         return self
 
     def save(self, path):
