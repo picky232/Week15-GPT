@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM 교재 1장 공부</title>
+<script>
+  // 저장된 테마를 그리기 전에 적용 (깜빡임 방지)
+  try { const t = localStorage.getItem('sv-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  /* ===== 토큰 (style-guide.md 2·3장) — 페이지마다 바꾸지 않는다 ===== */
+  :root{
+    color-scheme: dark;
+    --bg:#0f1115; --surface:#171a21; --surface-2:#1f232c; --border:#2c313c;
+    --text:#e8eaef; --text-2:#aab1be; --text-3:#8a92a1;
+    --accent:#8b9bff; --on-accent:#0b0d12;
+    --role-a:#38bdf8; --role-b:#34d399; --data:#fbbf24; --warn:#f87171;
+    --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  :root[data-theme="light"]{
+    color-scheme: light;
+    --bg:#f6f7f9; --surface:#ffffff; --surface-2:#f0f2f5; --border:#dde1e7;
+    --text:#1a1d23; --text-2:#4b5260; --text-3:#5c6370;
+    --accent:#4338ca; --on-accent:#ffffff;
+    --role-a:#075985; --role-b:#065f46; --data:#854d0e; --warn:#b91c1c;
+  }
+
+  /* ===== 기본 ===== */
+  *,*::before,*::after{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:400 15px/1.65 var(--font);
+    word-break:keep-all; overflow-wrap:anywhere;
+    transition:background .2s,color .2s;
+  }
+  a{color:var(--accent);}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 16px;}
+  section{margin:56px 0;}
+  h1,h2,h3{line-height:1.3;margin:0;}
+  h1{font-size:32px;letter-spacing:-.01em;margin:8px 0 12px;}
+  h2{font-size:24px;margin-bottom:8px;}
+  h3{font-size:17px;margin-bottom:8px;}
+  p{margin:0 0 12px;}
+  .kicker{font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--accent);}
+  .lead{font-size:17px;color:var(--text-2);max-width:68ch;}
+  .sec-desc{color:var(--text-2);max-width:68ch;margin-bottom:20px;}
+  .muted{color:var(--text-3);}
+  .small{font-size:13px;}
+  b,strong{font-weight:700;}
+
+  /* ===== 상단 바 + 테마 토글 ===== */
+  .topbar{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);}
+  .topbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;}
+  .topbar-title{font-size:13px;font-weight:700;color:var(--text-2);min-width:0;}
+
+  /* ===== 레이아웃 ===== */
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
+  .grid>*,.row>*{min-width:0;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;min-width:0;}
+  .card>:last-child{margin-bottom:0;}
+
+  /* ===== 칩 · 콜아웃 ===== */
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;line-height:1.5;padding:2px 10px;border-radius:999px;white-space:nowrap;color:var(--text-2);background:var(--surface-2);border:1px solid var(--border);}
+  .chip.a{color:var(--role-a);background:color-mix(in srgb,var(--role-a) 14%,transparent);border-color:color-mix(in srgb,var(--role-a) 35%,transparent);}
+  .chip.b{color:var(--role-b);background:color-mix(in srgb,var(--role-b) 14%,transparent);border-color:color-mix(in srgb,var(--role-b) 35%,transparent);}
+  .chip.data{color:var(--data);background:color-mix(in srgb,var(--data) 14%,transparent);border-color:color-mix(in srgb,var(--data) 35%,transparent);}
+  .chip.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent);border-color:color-mix(in srgb,var(--warn) 35%,transparent);}
+  .callout{border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:8px;padding:14px 16px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));}
+  .callout.warn{border-left-color:var(--warn);background:color-mix(in srgb,var(--warn) 8%,var(--surface));}
+
+  /* ===== 코드 · 표 ===== */
+  code{font-family:var(--mono);font-size:.9em;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:1px 6px;}
+  pre.code{margin:0;padding:12px 0;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;font:13px/1.7 var(--mono);}
+  pre.code .ln{display:block;padding:0 16px 0 28px;text-indent:-12px;white-space:pre-wrap;border-left:3px solid transparent;}
+  pre.code .ln.hl{background:color-mix(in srgb,var(--data) 16%,transparent);border-left-color:var(--data);}
+  pre.code .cm{color:var(--text-3);}
+  .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:8px;}
+  table{border-collapse:collapse;width:100%;font-size:15px;}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top;}
+  th{font-size:13px;color:var(--text-3);background:var(--surface-2);}
+  tr:last-child td{border-bottom:0;}
+
+  /* ===== 버튼 · 진행 바 ===== */
+  button{font:inherit;font-size:14px;font-weight:600;line-height:1.4;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px 14px;cursor:pointer;transition:border-color .2s,background .2s;}
+  button:hover:not(:disabled){border-color:var(--text-3);}
+  button:disabled{opacity:.4;cursor:not-allowed;}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);}
+  button.ghost{background:transparent;}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .progress{height:4px;background:var(--surface-2);border-radius:999px;overflow:hidden;}
+  .progress>i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s;}
+
+  /* ===== 단계형 설명 ===== */
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .step-count{font-size:13px;color:var(--text-3);font-variant-numeric:tabular-nums;margin-left:auto;}
+  .phases{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0;}
+  .phases button{font-size:13px;padding:4px 12px;border-radius:999px;}
+  .phases button.on{border-color:var(--accent);color:var(--accent);}
+  .explain{display:grid;grid-template-columns:72px 1fr;gap:8px 12px;margin:16px 0;}
+  .explain dt{font-size:13px;font-weight:700;color:var(--text-3);padding-top:2px;}
+  .explain dd{margin:0;}
+  .explain dt.ifnot{color:var(--warn);}
+  @media (max-width:520px){ .explain{grid-template-columns:1fr;gap:2px;} .explain dd{margin-bottom:10px;} }
+  .changed{animation:flash .8s ease;}
+  @keyframes flash{0%{box-shadow:0 0 0 3px var(--data);}100%{box-shadow:0 0 0 0 transparent;}}
+
+  /* ===== 확인 질문 ===== */
+  details.quiz{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;}
+  details.quiz+details.quiz{margin-top:8px;}
+  details.quiz summary{cursor:pointer;font-weight:600;}
+  details.quiz[open] summary{margin-bottom:8px;}
+  .summary-list{margin:0;padding-left:20px;}
+  .summary-list li+li{margin-top:6px;}
+  footer{border-top:1px solid var(--border);padding:24px 0 48px;color:var(--text-3);font-size:13px;}
+
+  @media (prefers-reduced-motion: reduce){ *{animation:none !important;transition:none !important;} }
+
+  /* ===== 페이지 전용 ===== */
+
+  .road{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .road .stop{background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700;color:var(--text-2);}
+  .road .stop.now{border-color:var(--accent);color:var(--accent);}
+  .road i{font-style:normal;color:var(--text-3);}
+  .concept{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-top:20px;display:grid;gap:16px;scroll-margin-top:68px;}
+  .concept>*,.fig-grid>*,.twocol>*{min-width:0;}
+  .c-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .c-head h2{margin:0;}
+  .c-num{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:17px;}
+  .blk{border-radius:8px;padding:12px 14px;max-width:80ch;}
+  .blk>.lb{display:block;font-size:13px;font-weight:700;color:var(--text-3);margin-bottom:4px;}
+  .blk.ana{border-left:4px solid var(--data);background:color-mix(in srgb,var(--data) 8%,var(--surface));}
+  .blk.def{border-left:4px solid var(--role-a);background:color-mix(in srgb,var(--role-a) 8%,var(--surface));}
+  .blk.prob{border-left:4px solid var(--warn);background:color-mix(in srgb,var(--warn) 7%,var(--surface));}
+  .blk p:last-child,.blk ol:last-child{margin-bottom:0;}
+  .blk ol{margin:4px 0 0;padding-left:20px;}
+  .blk ol li+li{margin-top:4px;}
+  .fig{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:14px;}
+  .fig-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;}
+  @media (max-width:760px){ .fig-grid{grid-template-columns:1fr;} }
+  .plane{width:100%;max-width:360px;height:auto;display:block;background:var(--surface);border:1px solid var(--border);border-radius:8px;}
+  .plane .ax{stroke:var(--text-3);stroke-width:1;}
+  .plane .grid-l{stroke:var(--border);stroke-width:1;}
+  .plane .pt{fill:var(--text-3);cursor:pointer;}
+  .plane .pt.on{fill:var(--data);}
+  .plane .lbl{fill:var(--text-2);font-size:12px;font-family:var(--font);}
+  .plane .lbl.on{fill:var(--data);font-weight:700;}
+  .plane .axl{fill:var(--text-3);font-size:11px;font-family:var(--font);}
+  .plane .before{fill:none;stroke:var(--text-2);stroke-width:2;}
+  .plane .after{fill:var(--data);}
+  .plane .mv{stroke:var(--data);stroke-width:2;}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .chips button{font-size:14px;padding:6px 12px;}
+  .chips button.on{border-color:var(--data);color:var(--data);background:color-mix(in srgb,var(--data) 12%,var(--surface-2));}
+  .seg{display:flex;flex-wrap:wrap;gap:6px;}
+  .seg button{font-size:13px;padding:4px 12px;border-radius:999px;}
+  .seg button.on{border-color:var(--accent);color:var(--accent);}
+  .out{font:13px/1.7 var(--mono);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;}
+  .out div{white-space:pre-wrap;}
+  .out .k{color:var(--text-3);}
+  .out .hl{color:var(--data);font-weight:700;}
+  .etab{border-collapse:separate;border-spacing:3px;width:auto;font:13px/1.5 var(--mono);}
+  .etab th,.etab td{padding:3px 8px;border:0;text-align:right;white-space:nowrap;}
+  .etab th{background:transparent;color:var(--text-3);font-weight:400;}
+  .etab td{background:var(--surface);border-radius:4px;}
+  .etab tr.on td{background:color-mix(in srgb,var(--data) 18%,var(--surface));color:var(--data);font-weight:700;}
+  .etab tr.on th{color:var(--data);font-weight:700;}
+  .pipe2{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin:12px 0;}
+  .pipe2 span{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:2px 8px;}
+  .pipe2 i{font-style:normal;color:var(--text-3);}
+  .bars{display:grid;gap:8px;}
+  .bar-row{display:grid;grid-template-columns:72px minmax(0,1fr) 48px;gap:10px;align-items:center;font-size:13px;}
+  .bar-row .track{height:14px;background:var(--surface);border:1px solid var(--border);border-radius:999px;overflow:hidden;}
+  .bar-row .fill{display:block;height:100%;background:var(--accent);}
+  .bar-row.self .lbl{font-weight:700;}
+  .bar-row.blocked .lbl,.bar-row.blocked .pct{color:var(--warn);}
+  .bar-row .pct{font-family:var(--mono);text-align:right;}
+  .twocol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;}
+  @media (max-width:640px){ .twocol{grid-template-columns:1fr;} }
+  .mini{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;}
+  .mini b{display:block;margin-bottom:2px;}
+  .connect{font-size:13px;color:var(--text-2);border:1px dashed var(--border);border-radius:8px;padding:8px 12px;margin:0;}
+  .concept .explain{margin:0;}
+  .flowline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+  .flowline span{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-weight:600;}
+  .flowline span.new{border-color:var(--data);color:var(--data);}
+  .flowline i{font-style:normal;color:var(--text-3);font-size:13px;}
+  .road a.stop{text-decoration:none;}
+  .nest{border:1px solid var(--border);border-radius:12px;padding:10px 12px 12px;background:var(--surface);}
+  .nest .nest{margin-top:8px;background:var(--surface-2);}
+  .nest .nest .nest{background:var(--surface);}
+  .nest-t{font-weight:700;}
+  .nest-d{font-size:13px;color:var(--text-2);}
+  .nest.llm{border-color:var(--role-a);}
+  .nest.llm .nest-t{color:var(--role-a);}
+  .stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+  @media (max-width:760px){ .stages{grid-template-columns:1fr;} }
+  .stage-box{background:var(--surface-2);border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:12px;padding:14px;min-width:0;}
+  .stage-box .n{font-size:13px;font-weight:700;color:var(--accent);}
+  .stage-box ul{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--text-2);}
+  .tfm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;}
+  @media (max-width:640px){ .tfm{grid-template-columns:1fr;} }
+  .tfm-col{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface);display:grid;gap:6px;align-content:start;min-width:0;}
+  .tfm-col.dec{border-color:color-mix(in srgb,var(--role-a) 55%,var(--border));}
+  .tfm-h{font-weight:700;}
+  .tfm-col.dec .tfm-h{color:var(--role-a);}
+  .tfm-group{border:1px dashed var(--text-3);border-radius:8px;padding:8px;display:grid;gap:6px;}
+  .tfm-group-h{font-size:13px;font-weight:700;color:var(--text-3);}
+  .tfm-st{display:flex;gap:8px;align-items:baseline;text-align:left;width:100%;padding:8px 10px;}
+  .tfm-st .n{font-weight:700;color:var(--text-3);flex:0 0 auto;}
+  .tfm-st .t{min-width:0;}
+  .tfm-st .s{display:block;font-size:13px;font-weight:400;color:var(--text-2);}
+  .tfm-st.gpt{border-left:4px solid var(--role-a);}
+  .tfm-st.nogpt{border-style:dashed;}
+  .tfm-st.on{border-color:var(--data);background:color-mix(in srgb,var(--data) 14%,var(--surface-2));}
+  .tfm-st.on .n{color:var(--data);}
+  .tfm-link{font-size:13px;color:var(--text-3);padding-left:4px;}
+  .tfm-detail{margin-top:12px;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--data);border-radius:8px;padding:14px 16px;}
+  .tfm-detail h4{margin:0 0 8px;font-size:17px;}
+  .tfm-detail .explain{margin:0;grid-template-columns:88px 1fr;}
+  @media (max-width:520px){ .tfm-detail .explain{grid-template-columns:1fr;} }
+  .mask-grid{display:inline-grid;gap:3px;font:13px/1.5 var(--mono);}
+  .mask-grid span{display:flex;align-items:center;justify-content:center;min-width:28px;padding:1px 4px;border-radius:4px;background:var(--surface-2);}
+  .mask-grid .ok{color:var(--role-a);}
+  .mask-grid .no{color:var(--warn);}
+  .mask-grid .hd{background:transparent;color:var(--text-3);font-family:var(--font);}
+  .gen-row{display:flex;flex-wrap:wrap;gap:6px;}
+  .gen-tok{border:1px solid var(--border);border-radius:8px;padding:4px 10px;background:var(--surface);font-weight:600;}
+  .gen-tok.new{border-color:var(--data);color:var(--data);background:color-mix(in srgb,var(--data) 12%,var(--surface));}
+  .gen-tok.last{box-shadow:0 0 0 2px color-mix(in srgb,var(--data) 45%,transparent);}
+  .summary-list li+li{margin-top:6px;}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <span class="topbar-title">StudyVisualization · LLM 1장</span>
+    <button id="themeBtn" class="ghost" type="button"></button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section data-noterm>
+    <div class="kicker">교재 1장 공부 · 0부 선수 개념 + 1부 1.1~1.8</div>
+    <h1>LLM 교재 1장 공부: 선수 개념 세 가지부터 1.8까지</h1>
+    <p class="lead">교재 1장의 Transformer 그림은 벡터, 임베딩, attention을 안다고 가정하고 설명한다. 0부에서 이 셋을 그림을 눌러 보며 익히고, 1부에서 교재 1장 1.1~1.8을 순서대로 읽는다. 앞 개념을 알아야 다음 개념이 이해되도록 순서를 맞췄다.</p>
+    <div class="road" style="margin-top:16px">
+      <span class="stop now">① 벡터</span><i>→</i><span class="stop now">② 임베딩</span><i>→</i><span class="stop now">③ attention</span><i>→</i><a class="stop now" href="#c11">1부: 교재 1장 1.1~1.8</a>
+    </div>
+    <p class="callout small" style="margin-top:16px"><b>이미 아는 것에서 출발한다.</b> 옵시디언 노트 「행렬곱과 shape」, 「신경망 구성 - 층·뉴런·W·b」, 「가중치 초기화」, 「경사하강법」, 「Softmax와 argmax」에서 배운 내용(행렬, W, 랜덤 초기화, W를 조금씩 고치는 학습, softmax)을 그대로 쓴다. 이 페이지의 숫자는 이해를 돕기 위해 만든 <b>작은 예시 값</b>이다. 실제 모델의 값이 아니다.</p>
+  </section>
+
+  <!-- ================= ① 벡터 ================= -->
+  <section>
+    <article class="concept" id="s-vector">
+      <header class="c-head" data-noterm><span class="c-num">①</span><h2>벡터</h2></header>
+
+      <div class="table-wrap" id="def-vector"><table>
+        <tr><th></th><th>뜻</th></tr>
+        <tr><td>일상(물리 시간)의 벡터</td><td>크기와 방향이 있는 화살표</td></tr>
+        <tr><td>여기서 말하는 벡터</td><td>숫자 여러 개를 <b>정해진 순서대로 한 줄로 묶은 것</b>. 예: [0.8, 0.2]</td></tr>
+      </table></div>
+
+      <div class="blk ana"><span class="lb">비유</span><p>지도 좌표. 서울은 (위도 37.5, 경도 127.0)처럼 숫자 두 개로 한 곳을 가리킨다. 좌표가 가까우면 실제 장소도 가깝다.</p></div>
+
+      <div class="blk def"><span class="lb">정확한 정의</span>
+        <p><b>벡터</b>는 숫자 n개를 정해진 순서로 나열한 것이다. n을 벡터의 <b>길이</b>(차원)라고 한다. 행렬은 벡터를 여러 줄 쌓은 것이다. 「행렬곱과 shape」 노트의 행렬에서 <b>행 하나가 벡터 하나</b>다.</p>
+        <p>단어를 벡터로 나타내면 단어 하나가 "의미 지도" 위의 점 하나가 된다. 뜻이 비슷한 단어는 가까운 점이 되도록 만든다. 가까운 정도는 두 점 사이의 거리로 잰다.</p>
+      </div>
+
+      <div class="fig">
+        <div class="box-title">눌러 보기: 단어를 누르면 그 단어의 벡터와 가까운 단어가 보인다</div>
+        <div class="fig-grid">
+          <div><svg class="plane" id="vecPlane" viewBox="0 0 320 300" role="img" aria-label="단어 6개를 점으로 찍은 2차원 의미 지도"></svg></div>
+          <div>
+            <div class="chips" id="vecChips"></div>
+            <div class="out" id="vecOut" style="margin-top:12px"></div>
+          </div>
+        </div>
+        <p class="small muted" style="margin:12px 0 0">설명을 위해 두 칸에 이름(가로 = 기분, 세로 = 영화 관련)을 붙였다. 실제 모델의 벡터는 길이가 우리 과제 Smoke 설정에서 64, GPT-3에서 12,288이다. 각 칸에 사람이 붙인 이름은 없고, 학습이 칸의 쓰임새를 알아서 정한다.</p>
+      </div>
+
+      <div class="blk"><span class="lb">숫자로 직접 해 보기</span>
+        <p>"좋다" = [0.8, 0.2], "최고" = [0.9, 0.3]이다. 거리는 √((0.9−0.8)² + (0.3−0.2)²) = √0.02 ≈ <b>0.14</b>다.<br>"좋다"와 "별로" = [−0.7, 0.2]의 거리는 √(1.5² + 0²) = <b>1.5</b>다.<br>→ 숫자로 "좋다는 최고와 비슷하고 별로와 다르다"를 계산할 수 있다.</p>
+      </div>
+
+      <dl class="explain">
+        <dt>왜</dt><dd>컴퓨터는 숫자를 계산만 할 수 있다. 단어마다 번호 하나(5번, 6번)만 붙이면 "5번과 6번이 뜻이 비슷한가?"를 계산할 방법이 없다. 번호는 이름표일 뿐이기 때문이다. 숫자 여러 개로 된 벡터로 나타내면 거리로 비슷함을 잴 수 있다.</dd>
+        <dt class="ifnot">안 하면</dt><dd>모델이 "좋다"에서 배운 것을 뜻이 비슷한 "최고"에 나눠 쓸 수 없다. 단어마다 처음부터 따로 배워야 한다.</dd>
+      </dl>
+
+      <details class="quiz"><summary>확인 질문: [1, 2]에 더 가까운 것은 [1, 3]과 [5, 5] 중 무엇인가? 거리도 계산해 보자.</summary><p>[1, 3]이다. [1, 3]과의 거리는 √(0² + 1²) = 1, [5, 5]와의 거리는 √(4² + 3²) = 5다.</p></details>
+    </article>
+  </section>
+
+  <!-- ================= ② 임베딩 ================= -->
+  <section>
+    <article class="concept" id="s-embed">
+      <header class="c-head" data-noterm><span class="c-num">②</span><h2>임베딩</h2></header>
+
+      <div class="blk" id="def-token"><span class="lb">먼저 한 줄: token</span><p>모델은 글을 통째로 받지 않는다. 글을 조각으로 쪼개고 조각마다 번호를 붙인다. 이 조각을 <b>token</b>, 번호를 <b>token ID</b>라고 한다. 이 페이지에서는 예시로 "영화" = 1, "좋다" = 2처럼 번호를 붙였다. 실제로 어떻게 쪼개는지는 과제 Day 2(BPE)에서 배운다.</p></div>
+
+      <div class="table-wrap" id="def-embed"><table>
+        <tr><th></th><th>뜻</th></tr>
+        <tr><td>일상의 embed</td><td>"끼워 넣다, 박아 넣다"</td></tr>
+        <tr><td>여기서 말하는 임베딩</td><td>token ID를 <b>벡터로 바꾸는 일</b>, 그리고 그 벡터들을 적어 둔 <b>표</b></td></tr>
+      </table></div>
+
+      <div class="blk ana"><span class="lb">비유</span><p>단어장 노트. 페이지 번호가 token ID이고, 각 페이지에는 그 단어의 좌표(벡터)가 적혀 있다. ID가 들어오면 그 페이지를 펼쳐 좌표를 읽는다. 처음에는 연필로 아무 숫자나 적혀 있고, 공부(학습)하면서 지우고 고쳐 쓴다.</p></div>
+
+      <div class="blk def"><span class="lb">정확한 정의</span>
+        <p><b>임베딩 표</b>는 행 수 = token 종류 수, 열 수 = 벡터 길이인 숫자 표(행렬)다. token ID가 n이면 표의 <b>n번째 행을 그대로 꺼낸다.</b> 곱셈 같은 계산 없이 "찾아보기"만 한다. 이렇게 ID를 벡터로 바꾸는 일을 <b>임베딩</b>이라고 한다.</p>
+        <p><b>표는 어디에 있나:</b> 모델 안에 있다. 「신경망 구성」 노트의 W와 같은 종류의 숫자다. 그래서 「가중치 초기화」처럼 처음에는 프로그램이 작은 랜덤 숫자로 채우고, 「경사하강법」처럼 학습하면서 조금씩 고친다. 모델을 저장하면 이 표도 함께 저장된다.</p>
+      </div>
+
+      <div class="fig">
+        <div class="box-title">눌러 보기: 문장을 고르면 ID가 표의 어느 행을 꺼내는지 보인다</div>
+        <div class="row" style="gap:12px;margin-bottom:12px">
+          <div><div class="small muted" style="margin-bottom:4px">문장</div><div class="seg" id="embSent"></div></div>
+          <div><div class="small muted" style="margin-bottom:4px">표 상태</div><div class="seg" id="embState"></div></div>
+        </div>
+        <div class="pipe2" id="embPipe"></div>
+        <div class="fig-grid">
+          <div><div class="box-title">임베딩 표 (6행 × 4열)</div><div class="table-wrap" style="border:0"><table class="etab" id="embTable"></table></div></div>
+          <div><div class="box-title">꺼낸 결과</div><div class="out" id="embOut"></div></div>
+        </div>
+        <p class="small muted" style="margin:12px 0 0" id="embNote"></p>
+      </div>
+
+      <div class="blk"><span class="lb">숫자로 직접 해 보기</span>
+        <p>"영화 좋다" → token ID [1, 2] → 표의 1번 행과 2번 행을 꺼낸다 → 벡터 2개. 모양은 「행렬곱과 shape」 노트 방식으로 쓰면 (2,) → (2, 4)다. 실제 우리 과제 Smoke 설정은 표가 300행 × 64열이라, token 8개 문장은 (8,) → (8, 64)가 된다.</p>
+      </div>
+
+      <dl class="explain">
+        <dt>왜</dt><dd>ID는 이름표라서 숫자 크기에 뜻이 없다. 표로 두면 token마다 고칠 수 있는 숫자 줄이 하나씩 생기고, 학습이 그 줄을 "비슷한 뜻이면 비슷한 벡터"가 되도록 고친다(위 그림에서 학습 후를 눌러 보자).</dd>
+        <dt class="ifnot">안 하면</dt><dd>ID 숫자를 그대로 계산에 넣으면 "3(별로)은 1(영화)의 3배" 같은 의미 없는 크기 관계가 섞인다.</dd>
+      </dl>
+
+      <details class="quiz"><summary>확인 질문 1: 임베딩 표가 1000행 × 128열일 때 token 5개짜리 문장을 넣으면 결과 모양은?</summary><p>(5, 128)이다. token마다 128개짜리 행 하나를 꺼내므로 5줄이 된다.</p></details>
+      <details class="quiz"><summary>확인 질문 2: 표의 숫자는 누가, 언제 정하나?</summary><p>처음에는 프로그램이 작은 랜덤 숫자로 채운다(학습 전). 그 뒤 학습하면서 경사하강법으로 조금씩 고친다. 사람이 직접 적지 않는다.</p></details>
+    </article>
+  </section>
+
+  <!-- ================= ③ attention ================= -->
+  <section>
+    <article class="concept" id="s-attn">
+      <header class="c-head" data-noterm><span class="c-num">③</span><h2>attention</h2></header>
+
+      <div class="blk prob"><span class="lb">먼저 문제: 임베딩만으로는 부족하다</span>
+        <p>임베딩 표에서 "배"의 행은 <b>하나뿐</b>이다. 그런데 "바다에서 배를 탔다"의 배(탈것)와 "점심 먹고 배가 아팠다"의 배(몸)는 뜻이 다르다. 표에서 꺼낸 벡터만으로는 둘을 구별할 수 없다. <b>주변 단어를 보고 벡터를 문맥에 맞게 고쳐야 한다.</b></p>
+      </div>
+
+      <div class="table-wrap" id="def-attn"><table>
+        <tr><th></th><th>뜻</th></tr>
+        <tr><td>일상의 attention</td><td>주의, 집중</td></tr>
+        <tr><td>여기서 말하는 attention</td><td>문장 안의 다른 token들을 <b>각각 몇 %씩 참고할지</b> 정하고, 그 비율대로 그 token들의 벡터를 <b>섞어서</b> 자기 벡터를 새로 만드는 계산</td></tr>
+      </table></div>
+
+      <div class="blk ana"><span class="lb">비유</span><p>회의에서 내 의견을 다듬는 장면. 내 주제와 관련 깊은 사람의 말은 많이, 관계없는 사람의 말은 조금 반영해서 내 메모를 고쳐 쓴다. 누구 말을 몇 %씩 반영할지가 attention의 비율이다.</p></div>
+
+      <div class="blk def"><span class="lb">정확한 정의 (계산 순서)</span>
+        <ol>
+          <li>고칠 token이 문장의 각 token과 얼마나 관련 있는지 <b>점수</b>를 낸다.</li>
+          <li>점수를 <b>softmax</b>로 합이 1(100%)인 <b>비율</b>로 바꾼다. 「Softmax와 argmax」 노트의 그 softmax다.</li>
+          <li>각 token의 벡터에 비율을 곱해 모두 더한다. 이것이 고친 token의 <b>새 벡터</b>다.</li>
+        </ol>
+        <p style="margin-top:8px">점수를 <b>어떻게</b>내는지는 교재 3장(과제 Day 4)에서 배운다. 지금은 "모델이 학습으로 익힌 방법으로 점수를 낸다"까지만 알면 된다.</p>
+      </div>
+
+      <div class="blk def" id="def-self"><span class="lb">self-attention</span><p>참고하는 대상이 <b>같은 문장 안의 token들</b>(자기 자신 포함)인 attention을 <b>self-attention</b>이라고 한다. 교재 1장 그림의 attention은 대부분 이것이다. 번역 모델에는 다른 문장(원문)을 참고하는 attention도 있는데, 이건 1부 1.4에서 다룬다.</p></div>
+
+      <div class="fig">
+        <div class="box-title">눌러 보기: 문장과 token을 고르면 참고 비율과 새 벡터가 보인다</div>
+        <div class="row" style="gap:12px;margin-bottom:12px">
+          <div><div class="small muted" style="margin-bottom:4px">문장</div><div class="seg" id="atSent"></div></div>
+          <div><div class="small muted" style="margin-bottom:4px">보는 범위</div><div class="seg" id="atMode"></div></div>
+        </div>
+        <div class="small muted" style="margin-bottom:4px">고칠 token</div>
+        <div class="chips" id="atChips"></div>
+        <div class="fig-grid" style="margin-top:12px">
+          <div><div class="box-title">참고 비율 (합 100%)</div><div class="bars" id="atBars"></div><div class="out" id="atCalc" style="margin-top:12px"></div></div>
+          <div><div class="box-title">의미 지도에서 벡터가 움직인 모습</div><svg class="plane" id="atPlane" viewBox="0 0 320 300" role="img" aria-label="attention 전후 벡터 위치"></svg><p class="small muted" style="margin:8px 0 0">빈 원 = 표에서 꺼낸 벡터(attention 전), 노란 점 = 새 벡터(attention 후)</p></div>
+        </div>
+        <p id="atNote" style="margin:12px 0 0"></p>
+      </div>
+
+      <div class="blk"><span class="lb">숫자로 직접 해 보기 ("바다에서 배를 탔다"의 "배를", 앞쪽만 보기)</span>
+        <p>점수: 바다에서 2.0, 배를 1.0 → softmax → 비율 <b>73%, 27%</b><br>새 벡터 = 0.73 × [0.9, 0.0] + 0.27 × [0.5, 0.5] = <b>[0.79, 0.13]</b><br>→ 원래 [0.5, 0.5]였던 "배"가 "바다" 쪽(가로축)으로 옮겨 가서 탈것에 가까운 뜻이 된다.</p>
+      </div>
+
+      <div class="blk"><span class="lb">GPT는 앞쪽만 본다</span>
+        <p>GPT는 "다음 token 맞히기"로 학습한다. 뒤쪽 token을 볼 수 있으면 맞혀야 할 정답을 미리 보는 셈이다. 그래서 GPT의 self-attention은 <b>자기와 앞쪽 token만</b> 참고한다. 위 그림에서 "앞쪽만(GPT)"을 고르면 뒤쪽 token의 비율이 0%가 되고, 나머지끼리 다시 100%를 나눈다.</p>
+        <p>그래서 "점심 먹고 배가 아팠다"에서 "배가"는 아직 "아팠다"를 못 본다. 대신 뒤에 오는 "아팠다"가 "배가"를 참고한다. <b>정보는 앞에서 뒤로만 흐른다.</b></p>
+      </div>
+
+      <dl class="explain">
+        <dt>왜</dt><dd>단어의 뜻은 주변 단어에 따라 달라진다. attention은 문장마다 다른 비율로 주변 정보를 섞어서, 같은 "배"도 문장에 맞는 벡터로 바꿔 준다.</dd>
+        <dt class="ifnot">안 하면</dt><dd>"배"는 어느 문장에서든 똑같은 벡터로 남는다. 다음 단어를 고를 때 문맥을 쓸 수 없다.</dd>
+      </dl>
+
+      <details class="quiz"><summary>확인 질문 1: 점수 [2, 1]을 attention 비율로 바꾸면? (softmax)</summary><p>약 [0.73, 0.27]이다. e² ≈ 7.39, e¹ ≈ 2.72, 합 ≈ 10.11이므로 7.39/10.11 ≈ 0.73이다.</p></details>
+      <details class="quiz"><summary>확인 질문 2: GPT에서 문장의 3번째 token은 몇 번째 token들을 참고할 수 있나?</summary><p>1, 2, 3번째다. 자기 자신까지 포함한 앞쪽만 볼 수 있다.</p></details>
+    </article>
+  </section>
+
+  <section>
+    <h2>세 가지를 이으면</h2>
+    <p class="sec-desc" id="def-tf">GPT 안에서 이 셋은 아래 순서로 이어진다. 교재 1장 1.4의 <b>Transformer</b>는 이 중 <b>attention을 핵심 부품으로 쓰는 구조</b>다. 그 그림을 아래 1부에서 이 세 가지만 써서 다시 읽는다.</p>
+    <div class="card">
+      <div class="flowline"><span>글</span><i>→ 쪼개고 번호 붙이기 →</i><span>token ID</span><i>→ 임베딩 표에서 찾기 →</i><span class="new">벡터</span><i>→ attention으로 주변 섞기 →</i><span class="new">문맥이 반영된 벡터</span><i>→ … →</i><span>다음 token 확률 (softmax)</span></div>
+    </div>
+    <h3 style="margin-top:24px">마무리 확인 질문</h3>
+    <details class="quiz"><summary>"배"의 임베딩 벡터는 문장마다 다른가? attention을 지난 뒤에는?</summary><p>임베딩 벡터는 표의 같은 행이라 문장과 상관없이 똑같다. attention을 지나면 주변 token을 섞으므로 문장마다 달라진다.</p></details>
+    <details class="quiz"><summary>임베딩 표와 attention 중 "학습으로 고쳐지는 숫자"를 가진 것은?</summary><p>둘 다다. 임베딩 표의 숫자도, attention이 점수를 내는 데 쓰는 숫자도 W처럼 처음엔 랜덤이고 학습으로 고쳐진다. 비율 자체는 문장이 들어올 때마다 새로 계산된다.</p></details>
+  </section>
+
+  <!-- ======================= 1부: 교재 1장 ======================= -->
+  <section data-noterm>
+    <div class="kicker">1부</div>
+    <h2 style="font-size:32px">교재 1장 1.1~1.8을 순서대로</h2>
+    <p class="sec-desc">과제 문서 7.1.1의 "읽으며 확인할 것"을 그대로 목차로 썼다. 절마다 과제의 어느 Day에서 다시 만나는지 적었다. 0부에서 정의한 말(벡터, 임베딩, token, attention, self-attention)과 이 1부에서 새로 정의하는 말만 쓴다.</p>
+    <div class="road">
+      <a class="stop" href="#c11">1.1 LLM</a><a class="stop" href="#c12">1.2 쓰임</a><a class="stop" href="#c13">1.3 구축 단계</a><a class="stop" href="#c14">1.4 Transformer</a><a class="stop" href="#c15">1.5 데이터셋</a><a class="stop" href="#c16">1.6 GPT 구조</a><a class="stop" href="#c17">1.7 만들기 계획</a><a class="stop" href="#c18">1.8 요약</a>
+    </div>
+  </section>
+
+  <!-- 1.1 -->
+  <section>
+    <article class="concept" id="c11">
+      <header class="c-head" data-noterm><span class="c-num">1.1</span><h2>LLM이란 무엇인가</h2><span class="chip">→ Day 7 loss</span></header>
+      <div class="blk ana"><span class="lb">비유</span><p>책 수만 권을 읽으며 "이 문장 다음엔 무슨 말이 올까?"만 수십억 번 맞혀 본 사람이다. 다음 말을 잘 맞히려면 문법, 사실, 말투를 알아야 하므로 이것들을 저절로 익힌다.</p></div>
+      <div class="blk def" id="def-llm"><span class="lb">정확한 정의</span>
+        <p><b>LLM</b>(Large Language Model, 대규모 언어 모델)은 아주 많은 텍스트로 <b>다음 token 맞히기</b>를 학습한 신경망이다. 앞의 token들이 주어지면 다음 token이 무엇일지 확률을 낸다.</p>
+        <p id="def-param"><b>파라미터</b>는 모델 안에서 학습으로 바뀌는 숫자 전체를 말한다. W와 b, 그리고 0부의 임베딩 표가 모두 파라미터다.</p>
+        <p>"대규모"는 두 가지가 크다는 뜻이다. ① 파라미터 수 ② 학습한 텍스트 양(token 수).</p>
+      </div>
+      <div class="fig">
+        <div class="fig-grid">
+          <div>
+            <div class="box-title">어디에 속하나</div>
+            <div class="nest"><div class="nest-t">AI</div><div class="nest-d">사람처럼 판단하는 시스템 전체</div>
+              <div class="nest"><div class="nest-t">머신러닝</div><div class="nest-d">규칙을 사람이 쓰지 않고 데이터에서 배운다</div>
+                <div class="nest"><div class="nest-t">딥러닝</div><div class="nest-d">층이 여러 개인 신경망으로 배운다 (「신경망 구성」 노트)</div>
+                  <div class="nest llm"><div class="nest-t">LLM</div><div class="nest-d">텍스트를 다루는 아주 큰 딥러닝 모델</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="box-title">다음 token 맞히기 (예시 값)</div>
+            <p class="small" style="margin:0 0 8px">입력: "점심 먹고 배가" → 다음 token 확률</p>
+            <div class="bars">
+              <div class="bar-row"><span class="lbl">아팠다</span><span class="track"><i class="fill" style="width:52%"></i></span><span class="pct">52%</span></div>
+              <div class="bar-row"><span class="lbl">불렀다</span><span class="track"><i class="fill" style="width:30%"></i></span><span class="pct">30%</span></div>
+              <div class="bar-row"><span class="lbl">고팠다</span><span class="track"><i class="fill" style="width:10%"></i></span><span class="pct">10%</span></div>
+              <div class="bar-row"><span class="lbl">그 밖</span><span class="track"><i class="fill" style="width:8%"></i></span><span class="pct">8%</span></div>
+            </div>
+            <p class="small muted" style="margin:8px 0 0">마지막 단계가 softmax라서 합이 100%다.</p>
+          </div>
+        </div>
+      </div>
+      <dl class="explain">
+        <dt>어떻게 배우나</dt><dd>학습 텍스트에서 실제로 다음에 온 token이 정답이다. 정답 token의 확률이 낮으면 loss가 크다. 경사하강법으로 파라미터를 조금씩 고쳐 정답 확률을 높인다. 이것을 수많은 문장에서 반복한다.</dd>
+        <dt>왜</dt><dd>사람이 언어 규칙을 전부 적는 것은 불가능하다. "다음 token 맞히기"라는 단순한 문제를 엄청나게 풀게 하면 규칙이 파라미터 안에 쌓인다.</dd>
+      </dl>
+      <p class="connect">과제에서: Day 7에서 이 loss(다음 token을 얼마나 못 맞혔나)를 계산하는 함수를 만든다.</p>
+      <details class="quiz"><summary>확인: "대규모"는 무엇과 무엇이 크다는 뜻인가?</summary><p>파라미터 수와 학습한 텍스트 양(token 수)이다.</p></details>
+    </article>
+  </section>
+
+  <!-- 1.2 -->
+  <section>
+    <article class="concept" id="c12">
+      <header class="c-head" data-noterm><span class="c-num">1.2</span><h2>LLM으로 하는 일</h2><span class="chip">→ Day 8 분류</span></header>
+      <div class="blk def"><span class="lb">정리</span><p>LLM이 하는 일은 모두 <b>글을 받아 글을 내거나, 글을 받아 판정을 내는</b> 일이다. 번역도, 요약도, 질문에 대한 답도 "주어진 글 뒤에 이어질 글"로 볼 수 있다.</p></div>
+      <div class="table-wrap"><table>
+        <tr><th>하는 일</th><th>입력 → 출력</th><th>이 과제</th></tr>
+        <tr><td>글 생성</td><td>시작 글 → 이어지는 글</td><td>Day 7에서 함</td></tr>
+        <tr><td>번역</td><td>한국어 문장 → 영어 문장</td><td></td></tr>
+        <tr><td>요약</td><td>긴 글 → 짧은 글</td><td></td></tr>
+        <tr><td>질의응답</td><td>질문 → 답</td><td></td></tr>
+        <tr><td>분류</td><td>글 → 정해진 종류 중 하나 (예: 긍정/부정)</td><td>Day 8에서 함 (영화 리뷰 감성)</td></tr>
+      </table></div>
+      <details class="quiz"><summary>확인: 이 과제에서 LLM으로 하는 일 두 가지는?</summary><p>글 생성(Day 7)과 영화 리뷰 긍정/부정 분류(Day 8)다.</p></details>
+    </article>
+  </section>
+
+  <!-- 1.3 -->
+  <section>
+    <article class="concept" id="c13">
+      <header class="c-head" data-noterm><span class="c-num">1.3</span><h2>LLM을 만드는 단계: 사전 학습과 미세 튜닝</h2><span class="chip">→ Day 7~8</span></header>
+      <div class="blk ana"><span class="lb">비유</span><p>먼저 책 수만 권으로 언어 자체를 익히는 긴 학교 교육을 받고, 그다음 "영화 리뷰 판정" 같은 특정 업무만 짧게 교육받는다.</p></div>
+      <div class="blk def"><span class="lb">정확한 정의</span>
+        <p id="def-label"><b>레이블</b>은 사람이 데이터마다 붙여 둔 정답이다. 예: 리뷰 "정말 좋았다"에 붙은 "긍정".</p>
+        <p id="def-pre"><b>사전 학습</b>(pre-training)은 레이블이 <b>없는</b> 대량의 텍스트로 다음 token 맞히기를 학습하는 첫 단계다.</p>
+        <p id="def-found">사전 학습이 끝난 모델을 <b>파운데이션 모델</b>(기반 모델)이라고 한다. 여러 작업의 출발점이 되기 때문이다.</p>
+        <p id="def-ft"><b>미세 튜닝</b>(fine-tuning)은 파운데이션 모델을 레이블이 <b>있는</b> 작은 데이터로 더 학습해 특정 작업에 맞추는 단계다. 두 종류가 있다.</p>
+      </div>
+      <div class="table-wrap"><table>
+        <tr><th></th><th>사전 학습</th><th>미세 튜닝 (분류)</th><th>미세 튜닝 (지시)</th></tr>
+        <tr><td>데이터</td><td>레이블 없는 대량 텍스트</td><td>글 + 종류 레이블</td><td>지시문 + 원하는 답</td></tr>
+        <tr><td>배우는 것</td><td>다음 token 맞히기</td><td>글을 정해진 종류로 나누기</td><td>지시를 따라 답하기 (챗봇)</td></tr>
+        <tr><td>양</td><td>아주 많음</td><td>적음</td><td>적음</td></tr>
+        <tr><td>이 과제</td><td>Day 7~8 (<code>nsmc_lm_train.txt</code>)</td><td>Day 8 (리뷰 + 부정 0 / 긍정 1)</td><td>하지 않음</td></tr>
+      </table></div>
+      <dl class="explain">
+        <dt>왜 나누나</dt><dd>레이블 달린 데이터는 사람이 만들어야 해서 비싸고 적다. 레이블 없는 텍스트는 거의 무한하다. 언어 이해는 모든 작업에 공통이므로, 레이블 없는 텍스트로 한 번 크게 배워 두고 작업마다 작은 레이블 데이터로 맞춘다.</dd>
+        <dt>직접 만드는 이유</dt><dd>이미 만들어진 모델을 쓰기만 하면 안이 어떻게 생겼는지 모른다. 직접 만들어 봐야 모델을 고치고 자기 데이터에 맞출 수 있다. 이 과제의 목표도 성능이 아니라 이 구조를 이해하는 것이다.</dd>
+      </dl>
+      <details class="quiz"><summary>확인: 사전 학습과 미세 튜닝은 각각 어떤 데이터로 무엇을 배우나? (selfcheck Day 1)</summary><p>사전 학습은 레이블 없는 대량 텍스트로 다음 token 맞히기를 배운다. 미세 튜닝은 레이블 있는 작은 데이터로 특정 작업(이 과제는 감성 분류)을 배운다.</p></details>
+    </article>
+  </section>
+
+  <!-- 1.4 -->
+  <section>
+    <article class="concept" id="c14">
+      <header class="c-head" data-noterm><span class="c-num">1.4</span><h2>Transformer 구조</h2><span class="chip">→ Day 4~6</span></header>
+      <div class="blk ana"><span class="lb">비유</span><p>통역사 두 명의 협업. <b>첫 번째 통역사</b>는 원문 전체를 앞뒤로 읽고 단어마다 "문맥 메모"를 붙여 넘긴다. <b>두 번째 통역사</b>는 자기가 지금까지 쓴 번역문과 그 메모를 보며 다음 단어 하나를 쓰고, 이를 반복한다.</p></div>
+      <div class="blk def"><span class="lb">정확한 정의</span>
+        <p>Transformer는 원래 <b>번역용</b>으로 만들어졌고(2017년 논문 "Attention Is All You Need") 두 부분으로 되어 있다.</p>
+        <p id="def-enc"><b>인코더</b>: 원문을 받아 self-attention(앞뒤 모두 보기)으로 token마다 문맥이 담긴 벡터를 만드는 부분. 첫 번째 통역사다.</p>
+        <p id="def-dec"><b>디코더</b>: 지금까지 쓴 번역문을 받아, 앞쪽만 보는 self-attention과 <b>인코더 결과를 보는 attention</b>으로 다음 단어를 고르는 부분. 두 번째 통역사다.</p>
+        <p id="def-ffn">두 부분 모두 같은 모양의 <b>블록</b>을 여러 번 쌓는다. 블록 하나는 "attention으로 다른 token 참고하기" 다음에 "<b>FeedForward</b>: token 벡터 하나씩 따로 다듬기"를 한다. attention이 모아 온 정보를 각자 정리하는 층이다.</p>
+      </div>
+      <div class="fig">
+        <div class="box-title">눌러 보기: 칸을 누르면 그 단계의 작업이 열린다 (한→영 번역 예)</div>
+        <div class="tfm" id="tfMap"></div>
+        <div class="controls" style="margin-top:12px">
+          <button type="button" id="tfPrev">◀ 이전 단계</button>
+          <button type="button" id="tfNext">다음 단계 ▶</button>
+          <span class="step-count" id="tfCount"></span>
+        </div>
+        <div class="tfm-detail" id="tfDetail" aria-live="polite"></div>
+        <p class="small muted" style="margin:12px 0 0">파란 띠 칸 = GPT도 쓰는 단계, 점선 칸 = GPT에는 없는 단계. 실제 블록에는 값을 안정시키는 장치(LayerNorm, shortcut)도 있는데 교재 4장(과제 Day 6)에서 다룬다.</p>
+      </div>
+      <div class="blk def" id="def-bert"><span class="lb">BERT와 GPT: 한쪽만 떼어 쓴 모델</span>
+        <p><b>BERT</b>는 인코더만, <b>GPT</b>는 디코더만(인코더 결과를 보는 attention은 빼고) 가져다 쓴 모델이다.</p>
+      </div>
+      <div class="twocol">
+        <div class="mini"><b>BERT (인코더만)</b><div id="maskBert" style="margin:8px 0"></div><p class="small" style="margin:0">앞뒤를 모두 본다. 문장 중간 단어를 가리고 맞히며 배운다. 이해·분류에 강하다.</p></div>
+        <div class="mini"><b>GPT (디코더만)</b><div id="maskGpt" style="margin:8px 0"></div><p class="small" style="margin:0">자기와 앞쪽만 본다. 다음 token을 맞히며 배운다. 글 생성에 강하다.</p></div>
+      </div>
+      <p class="small muted">표 읽는 법: 행 = 지금 token, 열 = 참고할 token. ○ 볼 수 있음, × 가림. 0부 ③의 "앞쪽만 / 전부 보기"와 같은 이야기다.</p>
+      <dl class="explain">
+        <dt>왜 이 구조인가</dt><dd>Transformer 이전 모델(RNN)은 단어를 하나씩 순서대로 처리해서 느리고, 멀리 떨어진 단어의 정보가 흐려졌다. attention은 모든 token 쌍을 한꺼번에 계산하므로 빠르고, 먼 token도 바로 참고한다.</dd>
+      </dl>
+      <p class="connect">과제에서: Day 4~5에서 attention 계산을, Day 6에서 블록(attention + FeedForward)을 만든다. 우리 GPT는 이 블록을 Smoke 설정에서 2개 쌓는다.</p>
+      <details class="quiz"><summary>확인: BERT와 GPT는 무엇이 다른가? (selfcheck Day 1)</summary><p>BERT는 인코더만 써서 앞뒤를 모두 보고, 가린 단어 맞히기로 배워 이해·분류에 강하다. GPT는 디코더만 써서 앞쪽만 보고, 다음 token 맞히기로 배워 생성에 강하다.</p></details>
+    </article>
+  </section>
+
+  <!-- 1.5 -->
+  <section>
+    <article class="concept" id="c15">
+      <header class="c-head" data-noterm><span class="c-num">1.5</span><h2>대규모 데이터셋</h2><span class="chip">→ Smoke·Light·Basic</span></header>
+      <div class="blk def"><span class="lb">핵심</span><p>GPT-3는 파라미터 <b>1,750억 개</b> 모델을 <b>3,000억 token</b>으로 사전 학습했다. 데이터는 아래처럼 섞었다. 질 좋은 데이터는 여러 번 읽고, 웹 문서는 일부만 읽었다.</p></div>
+      <div class="table-wrap"><table>
+        <tr><th>데이터 (GPT-3 논문 표 2.2)</th><th>token 수</th><th>학습 비중</th></tr>
+        <tr><td>Common Crawl (걸러낸 웹 문서)</td><td>4,100억</td><td>60%</td></tr>
+        <tr><td>WebText2 (추천받은 웹 글)</td><td>190억</td><td>22%</td></tr>
+        <tr><td>Books1 / Books2 (책)</td><td>120억 / 550억</td><td>8% / 8%</td></tr>
+        <tr><td>Wikipedia</td><td>30억</td><td>3%</td></tr>
+      </table></div>
+      <div class="table-wrap" style="margin-top:12px"><table>
+        <tr><th></th><th>우리 Smoke</th><th>Light</th><th>Basic</th><th>GPT-3</th></tr>
+        <tr><td>학습 텍스트</td><td>5천 자</td><td>10만 자</td><td>약 140만 자</td><td>3,000억 token</td></tr>
+        <tr><td>파라미터</td><td>140,160</td><td>660,224</td><td>2,954,112</td><td>1,750억</td></tr>
+        <tr><td>벡터 길이</td><td>64</td><td>128</td><td>192</td><td>12,288</td></tr>
+      </table></div>
+      <dl class="explain">
+        <dt>왜 비싼가</dt><dd>파라미터가 많을수록, 텍스트가 많을수록 계산이 곱으로 늘어난다. 그래서 보통은 이미 사전 학습된 파운데이션 모델을 가져다 미세 튜닝만 한다.</dd>
+        <dt class="ifnot">오해</dt><dd>우리 모델은 GPT-3보다 약 125만 배 작다. 생성한 문장이 어색해도 과제 실패가 아니다.</dd>
+      </dl>
+      <p class="small muted">우리 모델 파라미터 수는 과제 코드의 층 크기로 계산한 값이다(Day 7 구현 후 확인 필요).</p>
+    </article>
+  </section>
+
+  <!-- 1.6 -->
+  <section>
+    <article class="concept" id="c16">
+      <header class="c-head" data-noterm><span class="c-num">1.6</span><h2>GPT 구조 자세히</h2><span class="chip">→ Day 3, Day 7 생성</span></header>
+      <div class="blk def" data-noterm><span class="lb">한 줄 정리</span><p>GPT는 <b>디코더만 쓰는 자기 회귀 모델</b>이고, <b>자기 지도 학습</b>으로 사전 학습하며, 크게 키우면 <b>창발적 능력</b>이 나타난다. 세 용어를 차례로 본다.</p></div>
+
+      <div class="blk def" id="def-ar"><span class="lb">① 자기 회귀 (autoregressive)</span>
+        <p>모델을 한 번 실행하면 다음 token <b>하나</b>의 확률만 나온다. 그래서 하나를 골라 입력 끝에 붙이고, 늘어난 입력으로 다시 실행하기를 반복한다. 자기가 낸 출력을 다시 자기 입력으로 쓰므로 자기 회귀라고 부른다.</p>
+      </div>
+      <div class="fig">
+        <div class="box-title">눌러 보기: "다음 token 예측"을 눌러 한 개씩 이어 쓰기 (확률은 예시 값)</div>
+        <div class="controls"><button type="button" id="genReset">⏮ 처음</button><button type="button" id="genNext" class="primary">다음 token 예측 ▶</button><span class="step-count" id="genCount"></span></div>
+        <div class="gen-row" id="genToks" style="margin-top:12px"></div>
+        <div class="fig-grid" style="margin-top:12px">
+          <div><div class="box-title" id="genQ"></div><div class="bars" id="genBars"></div></div>
+          <div><div class="out" id="genOut"></div></div>
+        </div>
+      </div>
+
+      <div class="blk def" id="def-ssl"><span class="lb">② 자기 지도 학습 (self-supervised learning)</span>
+        <p>레이블을 사람이 달지 않고, <b>데이터 자신에서 정답을 만들어</b> 학습하는 방식이다. 문장을 한 칸 밀면 위치마다 "바로 다음 token"이 정답이 된다.</p>
+        <div class="table-wrap" style="margin-top:8px"><table>
+          <tr><th>입력 (앞부분)</th><th>정답 (다음 token)</th></tr>
+          <tr><td>점심</td><td>먹고</td></tr>
+          <tr><td>점심 먹고</td><td>배가</td></tr>
+          <tr><td>점심 먹고 배가</td><td>아팠다</td></tr>
+        </table></div>
+        <p style="margin-top:8px">문장 하나에서 문제가 여러 개 나오고, 사람 손이 전혀 들지 않는다. 그래서 레이블 없는 텍스트만으로 사전 학습을 할 수 있다.</p>
+      </div>
+
+      <div class="blk def" id="def-emerg"><span class="lb">③ 창발적 능력 (emergent ability)</span>
+        <p>따로 가르치지 않았는데 모델이 커지면서 나타나는 능력이다. 다음 token 맞히기만 학습했는데 번역, 요약 같은 일도 해낸다. 다음 token을 잘 맞히려면 문법, 사실, 문맥을 알아야 하기 때문이다.</p>
+        <p>GPT-3 논문 제목("Language Models are Few-Shot Learners")처럼, 입력에 예시 몇 개만 넣어 줘도 새 작업을 한다. 예: "사과 → apple, 고양이 → cat, 바다 →" 뒤에 "sea"를 이어 쓴다. 이것도 결국 "다음에 올 token 맞히기"다.</p>
+      </div>
+      <p class="connect">과제에서: 자기 지도 학습의 "한 칸 밀기"는 Day 3 Dataset이, 자기 회귀 생성은 Day 7 생성 함수가 한다. 우리 과제는 학습 텍스트에 문장 끝 표시 token(&lt;eos&gt;)이 없어서 생성이 <b>정한 개수만큼</b> 이어 쓰면 끝난다.</p>
+      <details class="quiz"><summary>확인: 레이블 없는 텍스트만으로 사전 학습할 수 있는 이유는? (selfcheck Day 1)</summary><p>바로 다음 token이 정답이라, 문장을 한 칸 밀면 정답이 저절로 생기기 때문이다(자기 지도 학습).</p></details>
+      <details class="quiz"><summary>확인: 다음 token 맞히기만 배운 GPT가 긴 문장을 만드는 방법은? (selfcheck Day 1)</summary><p>자기 회귀다. 다음 token 하나를 골라 입력 끝에 붙이고 다시 실행하기를 반복한다.</p></details>
+    </article>
+  </section>
+
+  <!-- 1.7 -->
+  <section>
+    <article class="concept" id="c17">
+      <header class="c-head" data-noterm><span class="c-num">1.7</span><h2>LLM 만들기 계획 = 이 과제의 순서</h2></header>
+      <div class="stages">
+        <div class="stage-box"><div class="n">1단계 · Day 2~7</div><h3>구현</h3><ul><li>Day 2: 글 → token</li><li>Day 3: 한 칸 밀어 정답 만들기, 임베딩</li><li>Day 4~5: attention</li><li>Day 6: 블록 (attention + FeedForward)</li><li>Day 7: 블록을 쌓은 GPT, 생성</li></ul></div>
+        <div class="stage-box"><div class="n">2단계 · Day 7~8</div><h3>사전 학습</h3><ul><li>영화 리뷰 텍스트로 다음 token 맞히기</li><li>Smoke → Light → Basic 순서로 키운다</li><li>결과: 우리만의 작은 파운데이션 모델</li></ul></div>
+        <div class="stage-box"><div class="n">3단계 · Day 8</div><h3>미세 튜닝</h3><ul><li>리뷰 + 긍정/부정 레이블로 분류 학습</li><li>마지막 출력 층을 "token 확률" 대신 "긍정/부정 점수"로 바꾼다</li></ul></div>
+      </div>
+    </article>
+  </section>
+
+  <!-- 1.8 -->
+  <section>
+    <article class="concept" id="c18">
+      <header class="c-head" data-noterm><span class="c-num">1.8</span><h2>요약: 내 말로 다시</h2><span class="chip">→ REPORT.md 1장</span></header>
+      <div class="flowline">
+        <span>글</span><i>→</i><span>token</span><i>→ 임베딩 →</i><span>벡터</span><i>→ 블록 × N (attention + FeedForward) →</i><span class="new">문맥이 담긴 벡터</span><i>→</i><span>다음 token 확률</span><i>→ 붙이고 반복</i>
+      </div>
+      <ul class="summary-list" style="margin-top:12px">
+        <li>LLM은 대량의 텍스트로 <b>다음 token 맞히기</b>를 학습한 신경망이다. 정답이 텍스트 안에 있어서 레이블이 필요 없다(자기 지도 학습).</li>
+        <li>만드는 순서는 <b>사전 학습</b>(레이블 없는 대량 텍스트) → <b>미세 튜닝</b>(레이블 있는 작은 데이터)이다.</li>
+        <li>Transformer는 attention을 핵심으로 한 인코더 + 디코더 구조다. <b>GPT는 디코더만</b> 써서 앞쪽만 보고 다음 token을 맞힌다.</li>
+        <li>긴 글은 <b>자기 회귀</b>(하나 골라 붙이고 다시 실행)로 만든다. 크게 키우면 가르치지 않은 일도 하는 창발적 능력이 생긴다.</li>
+      </ul>
+      <p class="connect">REPORT.md 1장 "전체 흐름"을 쓸 때 위 네 줄을 자기 말로 바꿔 써 보자.</p>
+    </article>
+  </section>
+
+</main>
+
+<footer><div class="wrap">
+  출처: 과제 문서 「과제 - mini GPT LLM 구현」 7.1절 (Day 1, 교재 1장 읽기 안내) · 옵시디언 노트 「행렬곱과 shape」, 「신경망 구성 - 층·뉴런·W·b」, 「가중치 초기화」, 「경사하강법」, 「Softmax와 argmax」 · 실제 크기(Smoke 64, GPT-3 12,288)는 과제 설정과 <a href="https://arxiv.org/abs/2005.14165">GPT-3 논문</a> 기준 · 그 밖의 숫자는 설명용 예시 값
+</div></footer>
+
+<script>
+/* ===== 테마 토글 ===== */
+const themeBtn = document.getElementById('themeBtn');
+function paintThemeBtn(){
+  const dark = document.documentElement.dataset.theme !== 'light';
+  themeBtn.textContent = dark ? '☀ 라이트' : '☾ 다크';
+  themeBtn.setAttribute('aria-label', dark ? '라이트 모드로 전환' : '다크 모드로 전환');
+}
+themeBtn.onclick = () => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('sv-theme', next); } catch (e) {}
+  paintThemeBtn();
+};
+paintThemeBtn();
+
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const r2 = x => (Math.round(x * 100) / 100).toFixed(2);
+const segHTML = (opts, cur) => opts.map(([v, t]) => `<button type="button" data-v="${v}" class="${v === cur ? 'on' : ''}" aria-pressed="${v === cur}">${t}</button>`).join('');
+
+/* ===== 2차원 평면 그리기 (x, y 범위 -1 ~ 1) ===== */
+const PX = x => 40 + (x + 1) * 130, PY = y => 260 - y * 220;   // 가로 -1~1, 세로 0~1
+const LBL = (x, y, dy0, cls, t, left = x > 0.55) => { const dy = y < 0.05 ? -10 : dy0; return left ? `<text class="lbl ${cls}" x="${PX(x) - 9}" y="${PY(y) + dy}" text-anchor="end">${t}</text>` : `<text class="lbl ${cls}" x="${PX(x) + 9}" y="${PY(y) + dy}">${t}</text>`; };
+function planeBase(xl, yl, xneg){
+  return `<line class="grid-l" x1="40" y1="20" x2="40" y2="260"/><line class="ax" x1="40" y1="260" x2="300" y2="260"/><line class="ax" x1="170" y1="20" x2="170" y2="260"/>` +
+    `<text class="axl" x="300" y="280" text-anchor="end">${xl} →</text>${xneg ? `<text class="axl" x="40" y="280">← ${xneg}</text>` : ''}<text class="axl" x="176" y="30">↑ ${yl}</text>`;
+}
+
+/* ===== ① 벡터 ===== */
+const WORDS = [['좋다',[0.8,0.2]],['최고',[0.9,0.3]],['별로',[-0.7,0.2]],['지루하다',[-0.8,0.4]],['영화',[0.0,0.9]],['배우',[0.1,0.8]]];
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+let vecSel = 0;
+function renderVec(){
+  const [w, v] = WORDS[vecSel];
+  $('vecPlane').innerHTML = planeBase('긍정', '영화 관련', '부정') + WORDS.map(([n, p], i) =>
+    `<circle class="pt ${i === vecSel ? 'on' : ''}" data-i="${i}" cx="${PX(p[0])}" cy="${PY(p[1])}" r="${i === vecSel ? 7 : 5}"/>${LBL(p[0], p[1], 4, i === vecSel ? 'on' : '', n)}`).join('');
+  $('vecChips').innerHTML = WORDS.map(([n], i) => `<button type="button" data-i="${i}" class="${i === vecSel ? 'on' : ''}" aria-pressed="${i === vecSel}">${n}</button>`).join('');
+  const others = WORDS.map(([n, p]) => [n, dist(v, p)]).filter(([n]) => n !== w).sort((a, b) => a[1] - b[1]);
+  $('vecOut').innerHTML = `<div><span class="k">"${w}" 벡터 =</span> <span class="hl">[${v.join(', ')}]</span></div><div><span class="k">거리 (가까운 순)</span></div>` +
+    others.map(([n, d], i) => `<div>${i === 0 ? '<span class="hl">' : ''}  ${n.padEnd(4, ' ')}  ${r2(d)}${i === 0 ? '  ← 가장 가까움</span>' : ''}</div>`).join('');
+}
+const pickVec = e => { const t = e.target.closest('[data-i]'); if (t) { vecSel = +t.dataset.i; renderVec(); } };
+$('vecChips').onclick = pickVec; $('vecPlane').onclick = pickVec;
+renderVec();
+console.assert(Math.abs(dist(WORDS[0][1], WORDS[1][1]) - 0.141) < 1e-3 && Math.abs(dist(WORDS[0][1], WORDS[2][1]) - 1.5) < 1e-9, '벡터 거리');
+
+/* ===== ② 임베딩 ===== */
+const VOCAB = ['<pad>', '영화', '좋다', '별로', '배우', '최고'];
+const TABLE = {
+  before: [[0.03,-0.12,0.08,0.01],[-0.05,0.11,0.02,-0.09],[0.10,0.04,-0.07,0.06],[-0.02,-0.08,0.12,0.03],[0.07,0.01,-0.04,-0.11],[-0.09,0.06,0.05,0.02]],
+  after:  [[0.00,0.00,0.01,0.00],[0.02,0.91,0.10,-0.30],[0.84,0.15,-0.20,0.40],[-0.78,0.12,0.25,-0.35],[0.08,0.83,0.15,-0.25],[0.90,0.22,-0.18,0.45]],
+};
+const SENTS = [['영화 좋다',[1,2]],['배우 최고',[4,5]],['영화 별로',[1,3]]];
+let embSent = 0, embState = 'before';
+function renderEmb(){
+  const [text, ids] = SENTS[embSent], T = TABLE[embState];
+  $('embSent').innerHTML = segHTML(SENTS.map(([t], i) => [String(i), t]), String(embSent));
+  $('embState').innerHTML = segHTML([['before','학습 전 (랜덤)'],['after','학습 후 (예시)']], embState);
+  const toks = text.split(' ');
+  $('embPipe').innerHTML = `<span>글 "${text}"</span><i>→ 쪼개기 →</i><span>${toks.map(t => `"${t}"`).join(', ')}</span><i>→ 번호 →</i><span>ID [${ids.join(', ')}]</span><i>→ 표에서 행 꺼내기 →</i><span>벡터 ${ids.length}개</span>`;
+  $('embTable').innerHTML = `<tr><th>ID</th><th>token</th><th>칸0</th><th>칸1</th><th>칸2</th><th>칸3</th></tr>` +
+    T.map((row, i) => `<tr class="${ids.includes(i) ? 'on' : ''}"><th>${i}</th><th>${VOCAB[i].replace('<','&lt;').replace('>','&gt;')}</th>${row.map(x => `<td>${r2(x)}</td>`).join('')}</tr>`).join('');
+  $('embOut').innerHTML = ids.map((id, k) => `<div><span class="k">"${toks[k]}" ID ${id} → ${id}번 행:</span></div><div class="hl">  [${T[id].map(r2).join(', ')}]</div>`).join('') +
+    `<div style="margin-top:6px"><span class="k">모양:</span> (${ids.length},) → (${ids.length}, 4)</div>`;
+  $('embNote').textContent = embState === 'before'
+    ? '학습 전: 모든 칸이 0 근처의 작은 랜덤 숫자다. 아직 아무 뜻도 담겨 있지 않다. 「가중치 초기화」 노트와 같은 상태다.'
+    : '학습 후(예시): "좋다"와 "최고" 행이 비슷해졌고(칸0이 크다), "별로"는 칸0이 반대 부호다. "영화"와 "배우"는 칸1이 크다. 학습이 칸의 쓰임새를 이렇게 만든다. <pad>는 문장 길이를 맞추는 빈칸용 token이다.';
+}
+$('embSent').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { embSent = +b.dataset.v; renderEmb(); } };
+$('embState').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { embState = b.dataset.v; renderEmb(); } };
+renderEmb();
+
+/* ===== ③ attention ===== */
+// 점수는 설명용 예시. 비율 = softmax(보이는 칸의 점수), 새 벡터 = Σ 비율 × 벡터
+const AT = [
+  { name:'바다에서 배를 탔다', toks:['바다에서','배를','탔다'], vecs:[[0.9,0.0],[0.5,0.5],[0.7,0.1]],
+    score:[[1.0,0.5,0.5],[2.0,1.0,1.5],[1.0,2.0,1.0]], focus:1, ldy:[null,null,-8] },
+  { name:'점심 먹고 배가 아팠다', toks:['점심','먹고','배가','아팠다'], vecs:[[0.1,0.3],[0.1,0.4],[0.5,0.5],[0.0,0.9]],
+    score:[[1.0,0.8,0.3,0.2],[1.5,1.0,0.5,0.3],[0.5,0.5,1.0,2.0],[0.3,0.5,2.0,1.0]], focus:2, ldy:[16,4,null,null], lleft:[false,true,false,false] },
+];
+function attend(s, i, causal){
+  const n = causal ? i + 1 : s.toks.length;
+  const e = s.score[i].map((x, j) => j < n ? Math.exp(x) : 0), z = e.reduce((a, b) => a + b);
+  const w = e.map(x => x / z);
+  return { w, v: [0, 1].map(k => w.reduce((a, wj, j) => a + wj * s.vecs[j][k], 0)) };
+}
+let atS = 0, atI = AT[0].focus, atCausal = true;
+function renderAt(){
+  const s = AT[atS], { w, v } = attend(s, atI, atCausal), before = s.vecs[atI];
+  $('atSent').innerHTML = segHTML(AT.map((x, i) => [String(i), x.name]), String(atS));
+  $('atMode').innerHTML = segHTML([['c','앞쪽만 (GPT)'],['a','전부 보기']], atCausal ? 'c' : 'a');
+  $('atChips').innerHTML = s.toks.map((t, i) => `<button type="button" data-i="${i}" class="${i === atI ? 'on' : ''}" aria-pressed="${i === atI}">${t}</button>`).join('');
+  $('atBars').innerHTML = s.toks.map((t, j) => { const blocked = atCausal && j > atI;
+    return `<div class="bar-row ${j === atI ? 'self' : ''} ${blocked ? 'blocked' : ''}"><span class="lbl">${t}</span><span class="track"><i class="fill" style="width:${w[j] * 100}%"></i></span><span class="pct">${blocked ? '못 봄' : Math.round(w[j] * 100) + '%'}</span></div>`; }).join('');
+  const used = s.toks.map((t, j) => [t, j]).filter(([, j]) => w[j] > 0);
+  $('atCalc').innerHTML = `<div><span class="k">새 벡터 =</span></div>` + used.map(([t, j], k) => `<div>  ${k ? '+ ' : '  '}${r2(w[j])} × [${s.vecs[j].join(', ')}]  <span class="k">(${t})</span></div>`).join('') +
+    `<div>  = <span class="hl">[${v.map(r2).join(', ')}]</span></div>`;
+  const pts = s.toks.map((t, j) => `<circle class="pt" cx="${PX(s.vecs[j][0])}" cy="${PY(s.vecs[j][1])}" r="4"/>${LBL(s.vecs[j][0], s.vecs[j][1], s.ldy[j] ?? (j === atI ? 18 : 4), '', t, s.lleft?.[j] ?? s.vecs[j][0] > 0.55)}`).join('');
+  $('atPlane').innerHTML = planeBase('바다·탈것 뜻', '몸·통증 뜻') + pts +
+    `<line class="mv" x1="${PX(before[0])}" y1="${PY(before[1])}" x2="${PX(v[0])}" y2="${PY(v[1])}"/><circle class="before" cx="${PX(before[0])}" cy="${PY(before[1])}" r="8"/><circle class="after" cx="${PX(v[0])}" cy="${PY(v[1])}" r="6"/>`;
+  const t = s.toks[atI];
+  let note = `"${t}"는 [${before.join(', ')}]에서 [${v.map(r2).join(', ')}]로 바뀌었다. `;
+  if (atS === 0 && atI === 1) note += '"바다에서"를 가장 많이 참고해서 바다·탈것 쪽(오른쪽)으로 옮겨 갔다.';
+  else if (atS === 1 && atI === 2) note += atCausal ? 'GPT 방식이라 아직 "아팠다"를 못 본다. 그래서 몸 쪽으로 조금만 옮겨 갔다. "전부 보기"로 바꾸면 "아팠다"를 보고 위쪽(몸·통증)으로 크게 옮겨 간다.' : '"아팠다"를 가장 많이 참고해서 몸·통증 쪽(위쪽)으로 크게 옮겨 갔다.';
+  else if (atCausal && atI === 0) note += '첫 token은 앞쪽이 없어 자기 자신만 100% 참고한다. 그래서 벡터가 그대로다.';
+  else note += '비율이 큰 token 쪽으로 벡터가 끌려간다.';
+  $('atNote').textContent = note;
+}
+$('atSent').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { atS = +b.dataset.v; atI = AT[atS].focus; renderAt(); } };
+$('atMode').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { atCausal = b.dataset.v === 'c'; renderAt(); } };
+$('atChips').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { atI = +b.dataset.i; renderAt(); } };
+renderAt();
+{ // python으로 미리 계산한 값과 대조
+  const near = (a, b) => Math.abs(a - b) < 2e-3;
+  const a = attend(AT[0], 1, true), b = attend(AT[1], 2, true), c = attend(AT[1], 2, false);
+  console.assert(near(a.w[0], .731) && near(a.v[0], .792) && near(a.v[1], .134), 'attention A');
+  console.assert(near(b.v[0], .281) && near(b.v[1], .418) && near(c.v[1], .684), 'attention B');
+}
+
+/* ===== 1.4 Transformer 클릭형 구조도 (1장 수준) ===== */
+// kind: gpt = GPT도 쓰는 단계, enc = 인코더 쪽, nogpt = GPT에 없는 단계
+const TF = [
+  { n:'①', side:'enc', kind:'enc', name:'원문 입력', task:'번역할 문장 받기',
+    what:'"나는 영화를 봤다"처럼 번역할 원문 전체를 받는다.', why:'번역의 재료다. 인코더는 원문 전체를 한꺼번에 본다.',
+    gpt:'GPT에는 원문이 따로 없다. 이어 쓸 글 자체가 ⑤의 입력이다.', where:'—' },
+  { n:'②', side:'enc', kind:'enc', name:'token → 임베딩', task:'글을 벡터로',
+    what:'원문을 token으로 쪼개 ID를 붙이고, 임베딩 표에서 행을 꺼내 token마다 벡터를 만든다. 몇 번째 자리인지도 벡터에 더한다.', why:'0부 ①②에서 본 대로, 계산하려면 숫자 벡터가 필요하다.',
+    gpt:'⑥과 같은 작업이다.', where:'Day 2 (token), Day 3·7 (임베딩)' },
+  { n:'③', side:'enc', kind:'enc', block:true, name:'self-attention (앞뒤 모두) + FeedForward', task:'문맥 섞고 다듬기',
+    what:'각 token이 원문 전체(앞뒤 모두)를 참고해 벡터를 고친다(0부 ③의 "전부 보기"). 그다음 FeedForward가 token마다 따로 다듬는다. 이 블록을 여러 번 쌓는다.', why:'원문은 이미 다 주어졌으니 뒤쪽을 봐도 정답을 미리 보는 게 아니다. 단어 뜻은 문맥에 따라 정해진다.',
+    gpt:'GPT는 앞쪽만 본다(⑦).', where:'Day 4~6' },
+  { n:'④', side:'enc', kind:'enc', name:'인코더 결과', task:'문맥 메모 넘기기',
+    what:'원문 token마다 문장 전체 문맥이 담긴 벡터가 하나씩 나온다. 디코더가 ⑧에서 이것을 참고한다.', why:'번역하면서 원문을 볼 재료다.',
+    gpt:'GPT에는 없다.', where:'—', link:'→ ⑧로 전달' },
+  { n:'⑤', side:'dec', kind:'gpt', name:'지금까지 쓴 번역', task:'디코더 입력',
+    what:'시작 표시와 지금까지 만든 단어들. 예: "I watched".', why:'다음 단어는 앞 단어에 이어져야 한다.',
+    gpt:'GPT의 입력이 바로 이것이다: 이어 쓸 글 전체.', where:'Day 7' },
+  { n:'⑥', side:'dec', kind:'gpt', name:'token → 임베딩', task:'②와 같은 작업',
+    what:'번역문을 token ID로 바꾸고 임베딩 표에서 벡터를 꺼낸다.', why:'②와 같다.',
+    gpt:'그대로 쓴다.', where:'Day 2·3·7' },
+  { n:'⑦', side:'dec', kind:'gpt', block:true, name:'self-attention (앞쪽만)', task:'자기 글의 앞부분 참고',
+    what:'번역문 안에서 각 token이 자기와 앞쪽 token만 참고한다(0부 ③의 "앞쪽만").', why:'학습 때 뒤쪽 단어(맞혀야 할 정답)를 미리 보지 못하게 한다.',
+    gpt:'그대로 쓴다. GPT 블록의 앞부분이다.', where:'Day 4~5' },
+  { n:'⑧', side:'dec', kind:'nogpt', block:true, name:'인코더 결과를 보는 attention', task:'원문 참고',
+    what:'지금 쓸 단어에 원문의 어느 token이 중요한지 비율을 정해, 인코더 결과(④)를 섞어 온다. 예: "a movie"를 쓸 차례에 "영화를"을 많이 참고한다.', why:'번역은 원문을 봐야 한다. 인코더와 디코더를 잇는 유일한 연결이다.',
+    gpt:'GPT에는 없다. 참고할 원문이 없고 자기 글만 이어 쓰기 때문이다.', where:'과제에 없음', link:'◀ ④에서 받음' },
+  { n:'⑨', side:'dec', kind:'gpt', block:true, name:'FeedForward', task:'token마다 다듬기',
+    what:'attention으로 모은 정보를 token마다 따로 다듬는다.', why:'다른 token을 참고하는 일(attention)과 혼자 정리하는 일을 나눠 맡는다.',
+    gpt:'그대로 쓴다. GPT 블록의 뒷부분이다.', where:'Day 6' },
+  { n:'⑩', side:'dec', kind:'gpt', name:'다음 단어 확률', task:'점수 → softmax',
+    what:'마지막 벡터를 단어마다의 점수로 바꾸고 softmax로 확률을 만든다.', why:'다음 단어는 단어 목록 중 하나라서 단어마다 확률이 필요하다.',
+    gpt:'그대로 쓴다.', where:'Day 7' },
+  { n:'⑪', side:'dec', kind:'gpt', name:'골라서 붙이고 반복', task:'한 단어씩 이어 쓰기',
+    what:'확률에서 하나를 골라 ⑤ 끝에 붙이고 디코더를 다시 실행한다. "I watched" → "a" → "movie" … 번역 모델은 문장 끝 표시 token이 나오면 멈춘다.', why:'모델을 한 번 실행하면 다음 단어 하나만 나온다.',
+    gpt:'반복 방식은 그대로 쓴다(1.6 ①). 우리 과제는 정한 개수를 채우면 끝난다.', where:'Day 7' },
+];
+let tfIdx = 0;
+function renderTf(){
+  const btn = (st, i) => `<button type="button" class="tfm-st ${st.kind === 'gpt' ? 'gpt' : st.kind === 'nogpt' ? 'nogpt' : ''} ${i === tfIdx ? 'on' : ''}" data-i="${i}" aria-pressed="${i === tfIdx}"><span class="n">${st.n}</span><span class="t">${esc(st.name)}<span class="s">${esc(st.task)}</span></span></button>` + (st.link ? `<div class="tfm-link">${st.link}</div>` : '');
+  const col = (side, title, cls) => {
+    let h = `<div class="tfm-col ${cls}"><div class="tfm-h">${title}</div>`, open = false;
+    TF.forEach((st, i) => { if (st.side !== side) return;
+      if (st.block && !open) { h += `<div class="tfm-group"><div class="tfm-group-h">블록 × 여러 번</div>`; open = true; }
+      if (!st.block && open) { h += '</div>'; open = false; }
+      h += btn(st, i); });
+    return h + (open ? '</div>' : '') + '</div>';
+  };
+  $('tfMap').innerHTML = col('enc', '인코더 · 원문 이해', 'enc') + col('dec', '디코더 · 한 단어씩 쓰기', 'dec');
+  const st = TF[tfIdx];
+  $('tfDetail').innerHTML = `<h4>${st.n} ${esc(st.name)} — ${esc(st.task)}</h4><dl class="explain"><dt>무슨 작업</dt><dd>${esc(st.what)}</dd><dt>왜</dt><dd>${esc(st.why)}</dd><dt>GPT에서는</dt><dd>${esc(st.gpt)}</dd><dt>과제</dt><dd>${esc(st.where)}</dd></dl>`;
+  $('tfCount').textContent = `${tfIdx + 1} / ${TF.length}`;
+  $('tfPrev').disabled = tfIdx === 0; $('tfNext').disabled = tfIdx === TF.length - 1;
+}
+$('tfMap').onclick = e => { const b = e.target.closest('.tfm-st'); if (b) { tfIdx = +b.dataset.i; renderTf(); } };
+$('tfPrev').onclick = () => { tfIdx = Math.max(0, tfIdx - 1); renderTf(); };
+$('tfNext').onclick = () => { tfIdx = Math.min(TF.length - 1, tfIdx + 1); renderTf(); };
+renderTf();
+
+/* ===== 1.4 BERT vs GPT 참고 범위 표 ===== */
+function maskHTML(labels, causal){
+  const n = labels.length;
+  let h = `<div class="mask-grid" style="grid-template-columns:repeat(${n + 1},auto)"><span class="hd"></span>` + labels.map(l => `<span class="hd">${l}</span>`).join('');
+  labels.forEach((l, i) => { h += `<span class="hd">${l}</span>`; for (let j = 0; j < n; j++) h += (!causal || j <= i) ? '<span class="ok">○</span>' : '<span class="no">×</span>'; });
+  return h + '</div>';
+}
+$('maskBert').innerHTML = maskHTML(['점심', '먹고', '배가'], false);
+$('maskGpt').innerHTML = maskHTML(['점심', '먹고', '배가'], true);
+
+/* ===== 1.6 자기 회귀 생성 (확률은 예시 값, 각 단계 합 = 1) ===== */
+const GEN_START = ['점심', '먹고'];
+const GEN = [
+  [['배가', .41], ['밥을', .22], ['나서', .18], ['그 밖', .19]],
+  [['아팠다', .52], ['불렀다', .30], ['고팠다', .10], ['그 밖', .08]],
+  [['.', .46], ['그래서', .25], ['너무', .12], ['그 밖', .17]],
+];
+let genStep = 0;
+function renderGen(){
+  const toks = GEN_START.concat(GEN.slice(0, genStep).map(c => c[0][0]));
+  $('genToks').innerHTML = toks.map((t, i) => `<span class="gen-tok ${i >= GEN_START.length ? 'new' : ''} ${i === toks.length - 1 && genStep ? 'last' : ''}">${esc(t)}</span>`).join('');
+  $('genCount').textContent = `붙인 token ${genStep} / ${GEN.length}`;
+  $('genNext').disabled = genStep === GEN.length; $('genReset').disabled = genStep === 0;
+  if (genStep < GEN.length) {
+    $('genQ').textContent = `입력 "${toks.join(' ')}" (${toks.length}개) → 다음 token 확률`;
+    $('genBars').innerHTML = GEN[genStep].map(([t, p], k) => `<div class="bar-row"><span class="lbl" ${k === 0 ? 'style="font-weight:700"' : ''}>${esc(t)}</span><span class="track"><i class="fill" style="width:${p * 100}%"></i></span><span class="pct">${Math.round(p * 100)}%</span></div>`).join('');
+  } else { $('genQ').textContent = '끝'; $('genBars').innerHTML = '<p class="small" style="margin:0">정한 개수(3개)를 다 붙여서 멈췄다.</p>'; }
+  const last = genStep ? GEN[genStep - 1][0][0] : null;
+  $('genOut').innerHTML = !genStep
+    ? '<div><span class="k">아직 실행 전</span></div><div>왼쪽 확률 중 가장 높은 token을 골라</div><div>입력 끝에 붙이게 된다.</div>'
+    : `<div><span class="k">방금 한 일</span></div><div>① 모델 실행 → 확률 계산</div><div>② 가장 높은 <span class="hl">"${esc(last)}"</span> 선택</div><div>③ 입력 끝에 붙임: ${toks.length - 1}개 → ${toks.length}개</div><div>${genStep < GEN.length ? '④ 늘어난 입력으로 다시 실행' : '④ 정한 개수를 채워 끝'}</div>`;
+}
+$('genNext').onclick = () => { genStep = Math.min(GEN.length, genStep + 1); renderGen(); };
+$('genReset').onclick = () => { genStep = 0; renderGen(); };
+renderGen();
+console.assert(GEN.every(c => Math.abs(c.reduce((a, [, p]) => a + p, 0) - 1) < 1e-9), '생성 확률 합 = 1');
+console.assert(TF.length === 11 && TF.filter(t => t.kind === 'nogpt').length === 1, 'TF 단계');
+
+/* ===== 용어 순서 검사: 정의 블록보다 먼저 쓰인 용어가 있으면 콘솔에 알린다 ===== */
+const TERMS = [['벡터','def-vector'],['임베딩','def-embed'],['token','def-token'],['attention','def-attn'],['self-attention','def-self'],['Transformer','def-tf'],['LLM','def-llm'],['파라미터','def-param'],['레이블','def-label'],['사전 학습','def-pre'],['파운데이션 모델','def-found'],['미세 튜닝','def-ft'],['인코더','def-enc'],['디코더','def-dec'],['FeedForward','def-ffn'],['BERT','def-bert'],['자기 회귀','def-ar'],['자기 지도 학습','def-ssl'],['창발적 능력','def-emerg']];
+const termProblems = [];
+{
+  const walker = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('[data-noterm]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const first = {};
+  for (let n; (n = walker.nextNode());) for (const [t] of TERMS) if (!first[t] && n.textContent.includes(t)) first[t] = n;
+  for (const [t, id] of TERMS) {
+    const def = $(id), use = first[t];
+    if (!use) continue;
+    const ok = def.contains(use) || (def.compareDocumentPosition(use) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (!ok) termProblems.push(t);
+  }
+  console.assert(termProblems.length === 0, '정의 전에 쓰인 용어: ' + termProblems.join(', '));
+}
+</script>
+</body>
+</html>
