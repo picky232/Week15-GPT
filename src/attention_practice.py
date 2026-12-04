@@ -9,7 +9,6 @@ Day 5의 MultiHeadAttention.forward는 head를 나눈 뒤 이 함수를 그대�
 """
 import torch
 
-
 def scaled_dot_product_attention(queries, keys, values, mask=None, dropout=None):
     """
     TODO (약 6줄): scaled dot-product attention을 계산합니다.
@@ -40,16 +39,17 @@ def scaled_dot_product_attention(queries, keys, values, mask=None, dropout=None)
     - softmax 축이 마지막 축이 아님             -> 행 합이 1이 아님
     - mask의 True/False를 반대로 사용           -> 미래 weight 테스트 실패
     """
-    # [B, T, D] : B는 배치사이즈, T는 토큰, D는 벡터 길이를 말함 
-    attn_score = queries @ keys.transpose(-2, -1)              # 코드에서는 transpose(a, b)가 a축과 b축을 바꾼다는 의미임
+    val_shape = queries.shape
+    attn_scores = queries @ keys.transpose(-2,-1) # T로 했다가 
+    
     if mask is not None:
-        attn_score = attn_score.masked_fill(mask, -torch.inf)      # mask가 있으면 true인 칸의 score를 -inf로 채움 ()
-    attn_weights = torch.softmax(attn_score/keys.shape[-1]**0.5, dim=-1)
-    if dropout is not None:
-        use_weights = dropout(attn_weights)
-        context_vec = use_weights @ values
-    else:
-        context_vec = attn_weights @ values
-    return (context_vec, attn_weights)
+        attn_scores = attn_scores.masked_fill(mask, -torch.inf) # 원본을 직접 바꾸는 연산은 이름 끝에 _가 붙는다
 
-    # raise NotImplementedError("scaled_dot_product_attention을 구현하세요.")
+    attn_weights = torch.softmax(attn_scores / (val_shape[-1] ** 0.5), dim = -1)
+
+    context_vec = attn_weights @ values
+
+    if dropout is not None:    
+        context_vec = dropout(attn_weights) @ values
+    
+    return (context_vec, attn_weights)
