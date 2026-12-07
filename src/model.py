@@ -28,7 +28,7 @@ class LayerNorm(nn.Module):
 
     def forward(self, x):
         """
-        TODO (3줄): 마지막 차원(feature)의 평균과 분산으로 정규화한 뒤 scale/shift를 적용합니다.
+        마지막 차원(feature)의 평균과 분산으로 정규화한 뒤 scale/shift를 적용합니다.
 
             out = scale * (x - mean) / sqrt(var + eps) + shift
 
@@ -37,7 +37,12 @@ class LayerNorm(nn.Module):
         - 분산은 unbiased=False (편향 분산)를 씁니다. nn.LayerNorm과 수치를 맞추기 위함입니다.
         - `return x`로 두면 shape 테스트는 통과하지만 평균/표준편차 테스트에서 잡힙니다.
         """
-        raise NotImplementedError("LayerNorm.forward를 구현하세요.")
+        # DAY6 구현. 140p 참고
+        mean = x.mean(dim=-1, keepdim=True)
+        var = x.var(dim=-1, keepdim=True, unbiased=False)
+        norm_x = (x - mean) / torch.sqrt(var + self.eps)
+
+        return self.scale * norm_x + self.shift
 
 
 class GELU(nn.Module):
@@ -51,13 +56,18 @@ class GELU(nn.Module):
 class FeedForward(nn.Module):
     def __init__(self, cfg):
         super().__init__()
-        # TODO (약 5줄): self.layers를 nn.Sequential로 정의합니다.
+        # self.layers를 nn.Sequential로 정의합니다.
         #
         #     (..., emb_dim) -> Linear -> (..., 4 * emb_dim) -> GELU -> Linear -> (..., emb_dim)
         #
         # 각 token 벡터를 독립적으로 4배 크기로 확장하고, 비선형 변환한 뒤, 원래 크기로 줄입니다.
         # 활성화 함수를 빼면 두 Linear가 하나의 선형 변환이 되어 비선형성 테스트에서 잡힙니다.
-        raise NotImplementedError("FeedForward.__init__에서 self.layers를 정의하세요.")
+        # DAY6 구현. 144p 참고
+        self.layers = nn.Sequential(
+            nn.Linear(cfg["emb_dim"], 4 * cfg["emb_dim"]),
+            GELU(),
+            nn.Linear(4 * cfg["emb_dim"], cfg["emb_dim"]),
+        )
 
     def forward(self, x):
         return self.layers(x)
@@ -77,7 +87,7 @@ class TransformerBlock(nn.Module):
 
     def forward(self, x):
         """
-        TODO (약 8줄): pre-LN + shortcut(residual) 구조입니다.
+        pre-LN + shortcut(residual) 구조입니다.
 
             attention 경로:  norm1 -> att -> drop_shortcut -> 입력을 더함
             FFN 경로:        norm2 -> ff  -> drop_shortcut -> 입력을 더함
@@ -85,7 +95,20 @@ class TransformerBlock(nn.Module):
         각 경로에 들어가기 직전의 x를 shortcut으로 보관했다가 마지막에 더합니다.
         shortcut을 빼도 shape 테스트는 통과하지만 residual 테스트에서 잡힙니다.
         """
-        raise NotImplementedError("TransformerBlock.forward를 구현하세요.")
+        # 153페이지 참고
+
+        shortcut = x
+        x = self.norm1(x)
+        x = self.att(x)
+        x = self.drop_shortcut(x)
+        x = x + shortcut
+
+        shortcut = x
+        x = self.norm2(x)
+        x = self.ff(x)
+        x = self.drop_shortcut(x)
+        x = x + shortcut
+        return x
 
 
 class GPTModel(nn.Module):
