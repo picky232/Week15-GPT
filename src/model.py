@@ -37,7 +37,13 @@ class LayerNorm(nn.Module):
         - 분산은 unbiased=False (편향 분산)를 씁니다. nn.LayerNorm과 수치를 맞추기 위함입니다.
         - `return x`로 두면 shape 테스트는 통과하지만 평균/표준편차 테스트에서 잡힙니다.
         """
-        raise NotImplementedError("LayerNorm.forward를 구현하세요.")
+        # 평균과, 분산을 구하는 과정 (분산에서는 편향 보정을 하지 않음)
+        mean = x.mean(dim=-1, keepdim=True)
+        var = x.var(dim=-1, keepdim=True, unbiased=False)
+        # x에 평균을 뺀거를 표준편차로 나눔 그리고 그 칸의 퍼짐을 키우거나 줄이는 scale과 칸의 중심을 옮기는 shift를 통해서 정규화 결과를 얻음
+        out = self.scale * (x - mean) / torch.sqrt(var + self.eps) + self.shift
+        return out
+        # raise NotImplementedError("LayerNorm.forward를 구현하세요.")
 
 
 class GELU(nn.Module):
@@ -57,7 +63,12 @@ class FeedForward(nn.Module):
         #
         # 각 token 벡터를 독립적으로 4배 크기로 확장하고, 비선형 변환한 뒤, 원래 크기로 줄입니다.
         # 활성화 함수를 빼면 두 Linear가 하나의 선형 변환이 되어 비선형성 테스트에서 잡힙니다.
-        raise NotImplementedError("FeedForward.__init__에서 self.layers를 정의하세요.")
+        self.layers = nn.Sequential(
+            nn.Linear(cfg["emb_dim"], 4 * cfg["emb_dim"]),
+            GELU(),
+            nn.Linear(4 * cfg["emb_dim"], cfg["emb_dim"]),
+        )
+        # raise NotImplementedError("FeedForward.__init__에서 self.layers를 정의하세요.")
 
     def forward(self, x):
         return self.layers(x)
@@ -85,7 +96,19 @@ class TransformerBlock(nn.Module):
         각 경로에 들어가기 직전의 x를 shortcut으로 보관했다가 마지막에 더합니다.
         shortcut을 빼도 shape 테스트는 통과하지만 residual 테스트에서 잡힙니다.
         """
-        raise NotImplementedError("TransformerBlock.forward를 구현하세요.")
+        shortcut = x                # 어텐션 블록을 위한 숏컷
+        x = self.norm1(x)           # 사전 층 정규화
+        x = self.att(x)             # 어텐션 연산
+        x = self.drop_shortcut(x)   # 숏컷으로 더하기 직전에 sublayer 출력에 적용되는 dropout
+        x = x + shortcut            # 원본 입력을 더함
+
+        shortcut = x                # 피드 포워드 신경망을 위한 숏컷
+        x = self.norm2(x)           # 사후 층 정규화
+        x = self.ff(x)              # 피드포워드 연산
+        x = self.drop_shortcut(x)   # 숏컷으로 더하기 직전에 sublayer 출력에 적용되는 dropout
+        x = x + shortcut            # 원본 입력을 더함
+        return x
+        # raise NotImplementedError("TransformerBlock.forward를 구현하세요.")
 
 
 class GPTModel(nn.Module):

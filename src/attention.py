@@ -78,8 +78,9 @@ class MultiHeadAttention(nn.Module):
 
         context_vec, attn_weights = scaled_dot_product_attention(queries, keys, values, mask, self.dropout)
 
+        # head 합치기 - head별로 따로 계산한 결과를 토큰 하나당 한줄로 다시 이어붙임
         context_vec = context_vec.transpose(1, 2).contiguous().view(B, T, self.d_out)
-
+        
         context_vec = self.out_proj(context_vec)
 
         if return_attention_weights:
