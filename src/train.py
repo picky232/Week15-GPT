@@ -39,7 +39,17 @@ def calc_loss_batch(input_batch, target_batch, model, device):
     검증 팁: 학습 전 loss는 ln(vocab_size)에 가까워야 합니다.
              vocab_size=200이면 ln(200) ≈ 5.3. 크게 다르면 펼치는 순서를 의심하세요.
     """
+
+    # 데이터를 지정된 장치 (GPT)로 전송
     input_batch, target_batch = input_batch.to(device), target_batch.to(device)
+    logits = model(input_batch)
+
+    # cross entry 를 사용해서 손실 계산
+    loss = torch.nn.functional.cross_entropy(
+        logits.flatten(0, 1), target_batch.flatten()
+    )
+
+    return loss
     raise NotImplementedError("calc_loss_batch를 구현하세요.")
 
 
