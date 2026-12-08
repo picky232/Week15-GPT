@@ -97,6 +97,24 @@ def prepare_for_classification(model, num_classes=2):
 
     out_head를 교체하면 이 model로는 더 이상 다음 token을 생성할 수 없습니다.
     """
+
+    for params in model.parameters():
+        params.requires_grad = False
+
+    model.out_head = torch.nn.Linear(
+        in_features=model.out_head.in_features,
+        out_features=num_classes
+    )
+
+    last_blcok = model.trf_blocks[-1]
+    for params in last_blcok.parameters():
+        params.requires_grad = True
+
+    for params in model.final_norm.parameters():
+        params.requires_grad = True
+
+    return model
+
     raise NotImplementedError("prepare_for_classification을 구현하세요.")
 
 
@@ -119,6 +137,11 @@ def last_token_logits(model, input_batch, pad_token_id=0):
         뒤쪽이 <pad>로 채워져 있으면 padding 자리를 읽게 됩니다.
         같은 문장인데 padding 길이만 달라도 결과가 바뀝니다. 테스트가 이걸 잡습니다.
     """
+    logits = model(input_batch)
+    last = (input_batch != pad_token_id).sum(dim=1)-1
+    last = last.clamp(min = 0)
+    return logits[torch.arange(input_batch.size(0)), last]
+
     raise NotImplementedError("last_token_logits를 구현하세요.")
 
 
