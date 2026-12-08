@@ -2,28 +2,34 @@
 
 매일 종료 전에 짧게 기록합니다. 동료 코드나 AI의 구현 제안을 보기 전에는 내가 시도한 내용을 먼저 남기세요.
 
-## Day N - YYYY-MM-DD
+## Day 7 - 2026-12-08
 
 ### 오늘 직접 구현한 것
-
--
+- GPTModel의 forward 과정
+- Cross Entropy Loss 계산
+- Greedy 방식의 다음 토큰 생성
 
 ### 오늘 특히 헷갈렸던 개념
-- 
+- final_norm의 출력과 logits, loss의 차이
+- 학습 전 loss가 ln(vocab_size)에 가까운 이유
+- logits와 targets를 flatten하는 이유
+- tiny-batch overfit의 목적
+- AdamW의 동작 원리와 옵티마이저 상태를 저장하는 이유
 
 ### 막힌 지점과 해결 과정
 
-- 증상:
-- 내가 세운 가설:
-- 시도 1:
-- 시도 2:
-- 해결 또는 다음 확인 항목:
+- 증상: GPTModel의 각 출력값이 무엇을 의미하는지 명확하게 설명하지 못했다.
+- 내가 세운 가설: final_norm은 예측 점수이고, logits는 손실값이라고 생각했다.
+- 시도 1: GPTModel의 전체 데이터 흐름과 각 단계의 Shape 변화를 다시 공부했다.
+- 시도 2: logits에서 Softmax를 거쳐 확률을 구하고, Cross Entropy Loss를 계산하는 과정을 다시 정리했다.
+- 해결 또는 다음 확인 항목: final_norm은 문맥 정보가 반영된 정규화 벡터이고, logits는 다음 토큰 후보별 예측 점수이며, loss는 실제 정답과 비교하여 계산한 손실임을 이해했다. 실제 코드의 출력 Shape와 loss를 추가로 확인할 예정이다.
 
 ### 참고 기록
 
 | 출처(교재·동료·AI) | 무엇을 참고했는가 | 내 코드에서 검증한 방법 |
 | --- | --- | --- |
-|  |  |  |
+| 교재 4~5장 | GPTModel 구조, 손실 계산, 모델 저장 및 복원 | 출력 Shape 및 초기 loss 확인 예정 |
+| AI | logits와 loss의 차이, AdamW, tiny-batch overfit | 개념 및 수식 확인 |
 
 ### 코드 없이 답할 질문 3개
 
