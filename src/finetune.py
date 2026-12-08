@@ -144,7 +144,7 @@ def last_token_logits(model, input_batch, pad_token_id=0):
     logits = model(input_batch)
     # 진짜 token인 자리를 표시해둠 [[T, T, T, F, F], [T, T, T, T, T], [F, F, F, F, F]]
     last = ((input_batch != pad_token_id).sum(dim=1) - 1).clamp(min=0) # .clame(min=0) 전부 패딩이라 -1이 된 경우를 0으로, -1 이면 맨 끝자리를 읽게 됨
-    return logits[torch.arange(logits.shape[0], device=logits.device), last]
+    return logits[torch.arange(logits.shape[0], device=logits.device), last] # 각각 마지막 진짜 토큰 인덱스 위치의 점수를 읽음
     # raise NotImplementedError("last_token_logits를 구현하세요.")
 
 

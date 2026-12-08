@@ -45,10 +45,10 @@ text
 
 ## 3. 검증 결과
 
-- 전체 테스트 결과 (`python tools/selfcheck.py --all`):
-- 초기 loss와 `ln(vocab_size)` 비교: ____ vs ____
-- causal mask 확인 (mask 적용 전·후 attention matrix, 미래 token 변경 실험):
-- tiny-batch overfit: 초기 loss ____ -> 최종 loss ____ (____ step)
+- 전체 테스트 결과 (`python tools/selfcheck.py --all`): 84 passed in 2.42s
+- 초기 loss와 `ln(vocab_size)` 비교: 5.879 vs 5.704
+- causal mask 확인 (mask 적용 전·후 attention matrix, 미래 token 변경 실험): 안바뀜 causal mask로 미래를 가리기 떄문에 과거에 토큰 예측결과는 변하지 않음
+- tiny-batch overfit: 초기 loss 5.8503 -> 최종 loss 0.0041 (150 step)
 
 ---
 
@@ -58,12 +58,13 @@ text
 
 | 규모 | vocab | context | parameter 수 | step | 실행 범위 | train loss 변화 | validation loss 변화 |
 |---|---:|---:|---:|---:|---|---|---|
-| Smoke | 300 | 32 | | | | | |
-| Light | 1000 | 64 | | | | | |
-| Basic | 3000 | 128 | | | | | |
+| Smoke | 300 | 32 | 140,160 | 67 | 1 epoch | 5.750 -> 4.556 | 5.802 -> 4.434 |
+| Light | 1000 | 64 | 660,224 | 160 | 5 epoch | 7.094 -> 5.458 | 7.063 -> 5.633 |
+| Basic | 3000 | 128 |  | | | | |
 
-- 실행 환경 (로컬 CPU / Colab GPU 등):
+- 실행 환경 (로컬 CPU / Colab GPU 등):로컬 CPU
 - loss curve: (이미지 첨부)
+![alt text](image.png)
 - 완료한 가장 큰 규모의 생성 예시 (prompt, 생성 방식, 결과):
 - 감성 분류 실행 조건 (backbone, 데이터 수, max_length, epoch):
 - 감성 분류 loss, 관찰 정확도, 예측 예시:
