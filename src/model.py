@@ -118,7 +118,7 @@ class GPTModel(nn.Module):
         self.pos_emb = nn.Embedding(cfg["context_length"], cfg["emb_dim"])
         self.drop_emb = nn.Dropout(cfg["drop_rate"])
         self.trf_blocks = nn.Sequential(
-            *[TransformerBlock(cfg) for _ in range(cfg["n_layers"])])
+            *[TransformerBlock(cfg) for _ in range(cfg["n_layers"])]) # 층 개수만큼
         self.final_norm = LayerNorm(cfg["emb_dim"])
         self.out_head = nn.Linear(cfg["emb_dim"], cfg["vocab_size"], bias=False)
 
@@ -134,7 +134,21 @@ class GPTModel(nn.Module):
         - 위치 인덱스는 0..T-1입니다. 입력과 같은 device에 만들어야 GPU에서 오류가 나지 않습니다.
         - logits는 softmax 전 점수입니다. loss는 train.py의 calc_loss_batch에서 계산합니다.
         """
-        raise NotImplementedError("GPTModel.forward를 구현하세요.")
+
+        batch_size, seq_len = in_idx.shape # 시퀀스 길이를 담음
+        tok_emb = self.tok_emb(in_idx) # 번호를 주면 그 토큰의 벡터값을 줌 (1, 4, D)
+
+        # device는 텐서가 저장된 메모리 위치임. CPU 메모리(RAM)와 GPU 메모리는 서로 다른 공간이라서, 연산에 쓰는 텐서는 모두 같은 공간에 있어야함
+        pos_embeds = self.pos_emb(torch.arange(seq_len, device=in_idx.device)) # 시퀀스 길이만큼 자리별로 벡터를 줌, CPU나 GPU에 in_idx가 있는 곳에 줌
+        x = tok_emb + pos_embeds # (1, 4, D) + (4, D) -> 자리표가 배치 전체에 더해짐
+        x = self.drop_emb(x) # 학습때만 일부를 0으로
+        x = self.trf_blocks(x) # TransformerBlock을 n_layouts 번 - init부분에서 만듦
+        x = self.final_norm(x) # 최종 정규화
+        # D는 토큰하나의 단어길이, V는 vocab 단어들 수를 말함. 때문에 V가 300일 경우 토큰하나에 대한 300개 단어의 점수가 나옴
+        logits = self.out_head(x) # nn.Linear(D, V) : (1, 4, D) -> (1, 4, V) 자리마다 D개 벡터가 들어간게 V개의 숫자줄로 나옴
+        # out_head는 모델 안쪽에서 계산된 토큰 벡터를 단어장의 각 토큰이 다음에 올 점수로 바꿔주는 마지막 층임
+        return logits
+        # raise NotImplementedError("GPTModel.forward를 구현하세요.")
 
 
 def generate_text_simple(model, idx, max_new_tokens, context_size):
@@ -153,4 +167,15 @@ def generate_text_simple(model, idx, max_new_tokens, context_size):
     생성 중에는 gradient가 필요 없으므로 torch.no_grad()로 감쌉니다.
     temperature/top-k를 붙인 확장판은 train.py의 generate()로 제공됩니다.
     """
-    raise NotImplementedError("generate_text_simple을 구현하세요.")
+    for _ in range(max_new_tokens):
+        idx_cond = idx[:, -context_size:] # 현재 문맥이 모델이 지원하는 문맥 크기보다 크면 잘라냄
+        with torch.no_grad(): # 기울기 계산에 필요한 기록 남기지 말것, 생성할때는 학습을 안하기 떄문
+            logits = model(idx_cond) # 모델에 토큰 id줄을 넣어서 logits를 받는 호출
+
+        logits = logits[:, -1, :] # 배치 전부, 자리는 마지막(-1), 점수는 전부 -> 마지막 결과만 보면됨
+        probas = torch.softmax(logits, dim=-1) # 점수를 합이 1인 확률로 바꿈 dim = -1은 단어장 방향
+        idx_next = torch.argmax(probas, dim=-1, keepdim=True) # 가장 큰 값의 자리번호를 돌려줌
+        idx = torch.cat((idx, idx_next), dim=1) # cat은 두 텐셔를 이어 붙임 dim은 자리 방향
+
+    return idx
+    # raise NotImplementedError("generate_text_simple을 구현하세요.")

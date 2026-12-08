@@ -97,7 +97,19 @@ def prepare_for_classification(model, num_classes=2):
 
     out_head를 교체하면 이 model로는 더 이상 다음 token을 생성할 수 없습니다.
     """
-    raise NotImplementedError("prepare_for_classification을 구현하세요.")
+    # 모든 가중치를 얼림, 학습 중에 안바뀜
+    for p in model.parameters():
+        p.requires_grad = False
+    # 헤드를 64 -> 300에서 64 -> 2개로 교체함 in_feature는 기존 헤드의 입력크기(emb_dim)라서 숫자를 직접 적지 않아도 됨. 새로 만든 층은 requires_grad가 기본으로 True
+    model.out_head = nn.Linear(model.out_head.in_features, num_classes)
+    # 마지막 TransformerBlock만 다시 학습 가능하게 변경
+    for p in model.trf_blocks[-1].parameters():
+        p.requires_grad = True
+    # 마지막 LayerNorm도 다시 학습 가능하게
+    for p in model.final_norm.parameters():
+        p.requires_grad = True
+    return model
+    # raise NotImplementedError("prepare_for_classification을 구현하세요.")
 
 
 def last_token_logits(model, input_batch, pad_token_id=0):
@@ -119,7 +131,21 @@ def last_token_logits(model, input_batch, pad_token_id=0):
         뒤쪽이 <pad>로 채워져 있으면 padding 자리를 읽게 됩니다.
         같은 문장인데 padding 길이만 달라도 결과가 바뀝니다. 테스트가 이걸 잡습니다.
     """
-    raise NotImplementedError("last_token_logits를 구현하세요.")
+
+    """
+    예시 배치 및 결과
+
+    input_batch = [[5, 7, 9, 0, 0]  <- 진짜 토큰 3개
+                    [3, 4, 6, 8, 2]  <- 진짜 토큰 5개
+                    [0, 0, 0, 0, 0]]  <- 전부 패딩
+    """
+
+    # 위치마다 부정/긍정 점수 2개 (3, 5, 2) = (총 개수, 토큰수, 부정/긍정 점수)
+    logits = model(input_batch)
+    # 진짜 token인 자리를 표시해둠 [[T, T, T, F, F], [T, T, T, T, T], [F, F, F, F, F]]
+    last = ((input_batch != pad_token_id).sum(dim=1) - 1).clamp(min=0) # .clame(min=0) 전부 패딩이라 -1이 된 경우를 0으로, -1 이면 맨 끝자리를 읽게 됨
+    return logits[torch.arange(logits.shape[0], device=logits.device), last]
+    # raise NotImplementedError("last_token_logits를 구현하세요.")
 
 
 def calc_accuracy_loader(data_loader, model, device, num_batches=None, pad_token_id=0):
