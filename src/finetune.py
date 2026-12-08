@@ -94,14 +94,14 @@ def prepare_for_classification(model, num_classes=2):
        새로 만든 Linear는 기본적으로 학습 가능합니다.
     3) 마지막 TransformerBlock과 final_norm은 다시 학습 가능하게 합니다.
     4) 바뀐 model을 반환합니다.
- 
+
     out_head를 교체하면 이 model로는 더 이상 다음 token을 생성할 수 없습니다.
     """
 
     # 1) 모든 parameter를 동결합니다 (requires_grad=False).
     for param in model.parameters():
         param.requires_grad = False
-    
+
     # 2) out_head를 (emb_dim -> num_classes) Linear로 교체합니다.
     model.out_head = torch.nn.Linear(
         in_features=model.out_head.in_features,
@@ -116,7 +116,6 @@ def prepare_for_classification(model, num_classes=2):
     # 4) 바뀐 model을 반환합니다.
     return model
 
-    # raise NotImplementedError("prepare_for_classification을 구현하세요.")
 
 
 def last_token_logits(model, input_batch, pad_token_id=0):
@@ -150,7 +149,6 @@ def last_token_logits(model, input_batch, pad_token_id=0):
     batch_idx = torch.arange(input_batch.shape[0], device=input_batch.device)
     return logits[batch_idx, last, :]
 
-    # raise NotImplementedError("last_token_logits를 구현하세요.")
 
 
 def calc_accuracy_loader(data_loader, model, device, num_batches=None, pad_token_id=0):
