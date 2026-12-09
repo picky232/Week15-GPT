@@ -1,7 +1,7 @@
 """README 어텐션 섹션용 그림 3장을 SVG로 만들고 크롬 헤드리스로 PNG를 뽑는다.
 
 실행: python study/readme-figures/make_attention_figures.py
-결과: images/attention-1-rnn-vs-attention.png, attention-2-steps.png, attention-3-tradeoff.png, transformer-block.png, freeze-story.png
+결과: images/attention-1-rnn-vs-attention.png, attention-2-steps.png, attention-3-tradeoff.png, transformer-block.png, freeze-1-fail.png, freeze-2-success.png
 """
 import math
 import subprocess
@@ -28,6 +28,8 @@ class Fig:
         self.el.append(s)
 
     def text(self, x, y, s, size=20, color=INK, weight=400, anchor="middle", font=SANS):
+        if color == SUB:
+            return
         self.add(f'<text x="{x}" y="{y}" font-family="{font}" font-size="{size}" font-weight="{weight}" '
                  f'fill="{color}" text-anchor="{anchor}" dominant-baseline="central">{s}</text>')
 
@@ -93,7 +95,7 @@ def fig1():
         f.text(cx, box_y - 58, f"{i + 1}번째", 16, SUB)
         if i < 4:
             f.line(cx + 42, box_y, cx + 96, box_y, RED, 3.5)
-    f.text(420, 222, "'이'의 정보가 h2 → h3 → h4 → h5, 4번의 변환을 거쳐 도착", 18, RED, 600)
+    f.text(420, 222, "'이'의 정보가 4번의 변환을 거쳐 도착", 24, RED, 600)
     f.text(420, 640, "① 거리가 멀수록 정보가 흐려진다", 21, INK, 600)
     f.text(420, 680, "② h2는 h1이 끝나야 계산 → 순서대로만 가능", 21, INK, 600)
 
@@ -111,7 +113,7 @@ def fig1():
         cx = ox + x + 40
         f.line(cx, chip_y - 24, tx - (4 - i) * 6, box_y + 34, RED if i == 0 else PURPLE, 3.5 if i == 0 else 2.5,
                opacity=1 if i == 0 else 0.55)
-    f.text(1220, 222, "'이' → '재밌' 출력까지 연결 한 번", 18, RED, 600)
+    f.text(1220, 222, "'이' → '재밌' 한 번에 연결", 24, RED, 600)
     f.text(1220, 640, "① 거리와 상관없이 한 번에 닿는다", 21, INK, 600)
     f.text(1220, 680, "② 모든 위치를 행렬곱 한 번에 계산", 21, INK, 600)
     f.save("attention-1-rnn-vs-attention")
@@ -152,18 +154,18 @@ def fig2():
     x = px[1]
     c, gx, gy = 70, x + 110, py + 110
     for j, t in enumerate(toks):
-        f.text(gx + c * j + c / 2, gy - 22, t, 16, SUB, 600)
-        f.text(gx - 14, gy + c * j + c / 2, t, 16, SUB, 600, anchor="end")
+        f.text(gx + c * j + c / 2, gy - 22, t, 19, INK, 700)
+        f.text(gx - 14, gy + c * j + c / 2, t, 19, INK, 700, anchor="end")
     for r in range(3):
         for col in range(3):
             fut = col > r
             hl = r == 2
             f.rect(gx + c * col + 3, gy + c * r + 3, c - 6, c - 6,
                    "#E2E8F0" if fut else ("#DDD6FE" if hl else "#FFFFFF"), PURPLE if hl else LINE, 2, rx=8)
-            f.text(gx + c * col + c / 2, gy + c * r + c / 2, "−∞" if fut else ("✓" if hl else "·"), 20,
-                   SUB if fut else PURPLE, 700)
+            f.text(gx + c * col + c / 2, gy + c * r + c / 2, "−∞" if fut else ("✓" if hl else ""), 22,
+                   INK if fut else PURPLE, 700)
     f.text(x + pw / 2, py + ph - 60, "앞 단어는 뒤 단어를 못 본다", 18, SUB)
-    f.text(x + pw / 2, py + ph - 32, "'재밌'은 마지막이라 셋 다 본다", 18, PURPLE, 600)
+    f.text(x + pw / 2, py + ph - 32, "'재밌'은 셋 다 본다", 21, PURPLE, 600)
 
     # ③ softmax 막대
     x = px[2]
@@ -286,7 +288,7 @@ def fig4():
         f.text(cx, cy + 1, "+", 26, INK, 800)
 
     f.rect(30, cy - 34, 110, 68, "#FFFFFF", LINE, 2, rx=12)
-    f.text(85, cy - 10, "x", 22, INK, 800, font=MONO)
+    f.text(85, cy, "x", 24, INK, 800, font=MONO)
     f.text(85, cy + 16, "(B, T, C)", 14, SUB, 500, font=MONO)
 
     box(255, 130, "norm1", "LayerNorm")
@@ -299,7 +301,7 @@ def fig4():
     plus(1500)
 
     f.rect(1570, cy - 34, 100, 68, "#FFFFFF", LINE, 2, rx=12)
-    f.text(1620, cy - 10, "출력", 20, INK, 800)
+    f.text(1620, cy, "출력", 22, INK, 800)
     f.text(1620, cy + 16, "(B, T, C)", 14, SUB, 500, font=MONO)
 
     # 본선 화살표
@@ -309,94 +311,104 @@ def fig4():
     # shortcut: 입력을 그대로 더한다
     for xs, xp in [(160, 800), (880, 1500)]:
         f.path(f"M{xs} {cy} V160 H{xp} V{cy - 26}", RED, 2.5)
-    f.text(480, 142, "shortcut · 입력 x를 그대로 더한다", 17, RED, 600)
-    f.text(1190, 142, "shortcut · 입력 x'를 그대로 더한다", 17, RED, 600)
+    f.text(480, 142, "shortcut", 21, RED, 600)
+    f.text(1190, 142, "shortcut", 21, RED, 600)
     f.text(850, cy - 26, "x'", 18, INK, 700, font=MONO)
     f.save("transformer-block")
 
 
-# ---------- 그림 5: freeze에서 막힌 과정 (숫자는 Smoke 모델로 직접 찍은 값) ----------
-def fig5():
-    GREEN = "#16A34A"
-    f = Fig(1680, 800)
-    f.text(840, 50, "모델을 얼리려다 막힌 과정", 34, INK, 800)
-    f.text(840, 95, "Smoke 모델(텐서 31개)에 직접 써 보고, 학습 가능한 텐서 수를 찍어서 확인했다", 21, SUB)
+# ---------- 그림 5, 6: freeze 안 됐을 때 / 됐을 때 (숫자는 Smoke 모델로 직접 찍은 값) ----------
+GREEN = "#16A34A"
 
-    pw, ph, py, gap = 375, 470, 150, 40
-    px = [40 + i * (pw + gap) for i in range(4)]
-    cards = [("① 처음 시도", RED, "#FFF1F2"), ("② 찍어 보기", RED, "#FFF1F2"),
-             ("③ 알게 된 것", PURPLE, PURPLE_BG), ("④ 해결", GREEN, "#F0FDF4")]
-    for i, (t, c, bg) in enumerate(cards):
-        f.rect(px[i], py, pw, ph, bg, c, 2, rx=20)
-        f.text(px[i] + pw / 2, py + 40, t, 24, c, 800)
-        if i < 3:
-            f.line(px[i] + pw + 6, py + ph / 2, px[i] + pw + gap - 6, py + ph / 2, INK, 3)
 
-    def code(x, y, w, lines, size=17):
-        h = 30 + 28 * len(lines)
-        f.rect(x, y, w, h, INK, INK, 0, rx=10)
-        for k, ln in enumerate(lines):
-            f.add(f'<text x="{x + 18}" y="{y + 29 + 28 * k}" font-family="{MONO}" font-size="{size}" '
-                  f'font-weight="600" fill="#FFFFFF" xml:space="preserve" dominant-baseline="central">{ln}</text>')
-        return y + h
+def freeze_code(f, x, y, w, lines, size=22):
+    h = 36 + 34 * len(lines)
+    f.rect(x, y, w, h, INK, INK, 0, rx=12)
+    for k, ln in enumerate(lines):
+        f.add(f'<text x="{x + 24}" y="{y + 35 + 34 * k}" font-family="{MONO}" font-size="{size}" '
+              f'font-weight="600" fill="#FFFFFF" xml:space="preserve" dominant-baseline="central">{ln}</text>')
+    return y + h
 
-    def pill(cx, cy, s, color, w=190):
-        f.rect(cx - w / 2, cy - 24, w, 48, color, color, 0, rx=24)
-        f.text(cx, cy + 1, s, 21, "#FFFFFF", 800)
 
-    # ① 모델 통째로 끄기
-    x = px[0]
-    code(x + 25, py + 90, pw - 50, ["model.requires_grad = False"])
-    f.text(x + pw / 2, py + 200, "모델 전체를 한 번에", 20, INK, 600)
-    f.text(x + pw / 2, py + 232, "얼리려고 했다", 20, INK, 600)
-    f.text(x + pw / 2, py + 300, "오류 없이 실행됨", 20, GREEN, 700)
-    f.text(x + pw / 2, py + 400, "문법도 잘 몰랐고,", 17, SUB)
-    f.text(x + pw / 2, py + 428, "모델에 스위치가 있다고 생각했다", 17, SUB)
+def freeze_pill(f, cx, cy, s, color, w=220):
+    f.rect(cx - w / 2, cy - 28, w, 56, color, color, 0, rx=28)
+    f.text(cx, cy + 1, s, 26, "#FFFFFF", 800)
 
-    # ② 찍어 보기
-    x = px[1]
-    f.text(x + pw / 2, py + 100, "학습 가능한 텐서 수", 19, SUB, 600)
-    pill(x + pw / 2, py + 150, "31 / 31", RED)
-    f.text(x + pw / 2, py + 210, "하나도 안 얼었다", 22, RED, 800)
-    code(x + 25, py + 260, pw - 50, ["model.requires_grad", "# → False"])
-    f.text(x + pw / 2, py + 380, "모델에 이름만 같은", 17, SUB)
-    f.text(x + pw / 2, py + 408, "새 속성이 하나 생겼을 뿐", 17, SUB)
 
-    # ③ 스위치는 텐서마다
-    x = px[2]
-    f.rect(x + pw / 2 - 80, py + 80, 160, 50, "#FFFFFF", PURPLE, 2.5, rx=10)
-    f.text(x + pw / 2, py + 106, "GPTModel", 19, INK, 800, font=MONO)
+def freeze_tree(f, x0, y0, on, tag=None):
+    """GPTModel -> 모듈 3개 -> 텐서 2개씩. on이면 스위치가 켜진(보라) 상태."""
+    w = 600
+    cx = x0 + w / 2
+    f.rect(cx - 110, y0, 220, 64, "#FFFFFF", INK, 2.5, rx=12)
+    f.text(cx, y0 + 33, "GPTModel", 24, INK, 800, font=MONO)
+    if tag:
+        f.rect(cx + 125, y0 + 6, 165, 52, "#FFF1F2", RED, 2.5, rx=10, dash="6 5")
+        f.text(cx + 207, y0 + 33, "효과 없음", 21, RED, 800)
     mods = ["tok_emb", "trf_blocks", "out_head"]
     for k, m in enumerate(mods):
-        mx = x + 70 + k * 117
-        f.line(x + pw / 2, py + 132, mx, py + 168, LINE, 2)
-        f.rect(mx - 54, py + 170, 108, 40, "#FFFFFF", LINE, 2, rx=8)
-        f.text(mx, py + 191, m, 14, INK, 700, font=MONO)
+        mx = x0 + 100 + k * 200
+        f.line(cx, y0 + 66, mx, y0 + 118, GRAY, 2.5, arrow=False)
+        f.rect(mx - 80, y0 + 120, 160, 52, "#FFFFFF", LINE, 2, rx=10)
+        f.text(mx, y0 + 147, m, 20, INK, 700, font=MONO)
         for t in range(2):
-            tx = mx - 26 + t * 52
-            f.line(mx, py + 212, tx, py + 238, LINE, 1.5, arrow=False)
-            f.rect(tx - 20, py + 240, 40, 40, "#FFFFFF", PURPLE, 2, rx=6)
-            f.add(f'<circle cx="{tx}" cy="{py + 260}" r="7" fill="{PURPLE}"/>')
-    f.text(x + pw / 2, py + 305, "● = 텐서마다 붙은 requires_grad", 16, PURPLE, 700)
-    f.text(x + pw / 2, py + 360, "스위치는 모델이 아니라", 20, INK, 700)
-    f.text(x + pw / 2, py + 392, "텐서(parameter)에 있다", 20, INK, 700)
-    f.text(x + pw / 2, py + 435, "모델 안 텐서를 하나씩 꺼야 한다", 17, SUB)
+            tx = mx - 40 + t * 80
+            f.line(mx, y0 + 174, tx, y0 + 214, GRAY, 2, arrow=False)
+            color = PURPLE if on else GRAY
+            f.rect(tx - 32, y0 + 216, 64, 64, "#FFFFFF", color, 2.5, rx=10)
+            # 토글 스위치: 켜짐은 보라, 꺼짐은 회색
+            f.rect(tx - 22, y0 + 237, 44, 22, color if on else "#E2E8F0", color, 0, rx=11)
+            f.add(f'<circle cx="{tx + (11 if on else -11)}" cy="{y0 + 248}" r="9" fill="#FFFFFF"/>')
+    f.text(cx, y0 + 315, "텐서마다 붙은 requires_grad 스위치 (실제로는 31개)", 19, SUB, 600)
 
-    # ④ 해결 두 가지
-    x = px[3]
-    f.text(x + 30, py + 90, "텐서마다 하나씩", 18, SUB, 700, anchor="start")
-    y = code(x + 25, py + 108, pw - 50, ["for p in model.parameters():", "    p.requires_grad = False"], 16)
-    pill(x + pw / 2, y + 36, "0 / 31", GREEN, 150)
-    f.text(x + 30, y + 100, "한 번에 (끝에 _)", 18, SUB, 700, anchor="start")
-    y = code(x + 25, y + 118, pw - 50, ["model.requires_grad_(False)"], 16)
-    pill(x + pw / 2, y + 36, "0 / 31", GREEN, 150)
 
-    # 최종
-    f.rect(40, 660, 1600, 100, "#FFFFFF", GREEN, 2, rx=20)
-    f.text(840, 692, "최종 prepare_for_classification: 전부 끈 뒤 마지막 블록 · final_norm · 새 out_head만 다시 켠다", 21, INK, 700)
-    f.text(840, 730, "학습 가능 텐서 17 / 32  ·  숫자 50,050 / 121,090개", 21, GREEN, 800, font=MONO)
-    f.save("freeze-story")
+def fig5():
+    f = Fig(1500, 820)
+    f.text(750, 55, "안 됐을 때 · 모델에 스위치를 달았다", 36, RED, 800)
+    f.text(750, 102, "Smoke 모델(텐서 31개)에 직접 써 보고 찍어서 확인했다", 22, SUB)
 
+    x = 50
+    f.text(x, 175, "① 쓴 코드", 24, INK, 800, anchor="start")
+    y = freeze_code(f, x, 200, 580, ["model.requires_grad = False"], 24)
+    f.text(x, y + 40, "→ 오류 없이 실행됨. 얼었다고 생각했다", 21, INK, 600, anchor="start")
+
+    f.text(x, 380, "② 찍어 보기 (학습 가능한 텐서 수)", 24, INK, 800, anchor="start")
+    y = freeze_code(f, x, 405, 580, ["sum(p.requires_grad", "    for p in model.parameters())"], 22)
+    freeze_pill(f, x + 130, y + 60, "31 / 31", RED)
+    f.text(x + 270, y + 60, "하나도 안 얼었다", 26, RED, 800, anchor="start")
+
+    f.rect(690, 150, 760, 480, "#FFF1F2", "#FFF1F2", 0, rx=24)
+    f.text(720, 185, "왜? 스위치는 그대로 켜져 있었다", 24, RED, 800, anchor="start")
+    freeze_tree(f, 720, 225, on=True, tag=True)
+
+    f.rect(50, 690, 1400, 90, "#FFFFFF", RED, 2.5, rx=20)
+    f.text(750, 735, "requires_grad는 모델이 아니라 모델 안의 텐서마다 있는 스위치였다", 26, INK, 800)
+    f.save("freeze-1-fail")
+
+
+def fig6():
+    f = Fig(1500, 860)
+    f.text(750, 55, "됐을 때 · 텐서마다 스위치를 끈다", 36, GREEN, 800)
+    f.text(750, 102, "두 방법 모두 찍어 보니 학습 가능한 텐서가 0개", 22, SUB)
+
+    x = 50
+    f.text(x, 175, "방법 1 · 텐서마다 하나씩", 24, INK, 800, anchor="start")
+    y = freeze_code(f, x, 200, 580, ["for p in model.parameters():", "    p.requires_grad = False"], 22)
+    freeze_pill(f, x + 130, y + 50, "0 / 31", GREEN)
+
+    f.text(x, 420, "방법 2 · 한 번에 (끝에 _)", 24, INK, 800, anchor="start")
+    y = freeze_code(f, x, 445, 580, ["model.requires_grad_(False)"], 24)
+    freeze_pill(f, x + 130, y + 50, "0 / 31", GREEN)
+    f.text(x + 270, y + 50, "안의 텐서 전부에 적용", 21, SUB, 600, anchor="start")
+
+    f.rect(690, 150, 760, 480, "#F0FDF4", "#F0FDF4", 0, rx=24)
+    f.text(720, 185, "텐서 스위치가 전부 꺼졌다", 24, GREEN, 800, anchor="start")
+    freeze_tree(f, 720, 225, on=False)
+
+    f.rect(50, 680, 1400, 140, "#FFFFFF", GREEN, 2.5, rx=20)
+    f.text(750, 722, "최종 prepare_for_classification", 24, INK, 800)
+    f.text(750, 760, "전부 끈 뒤 마지막 블록 · final_norm · 새 out_head만 다시 켠다", 22, INK, 600)
+    f.text(750, 796, "학습 가능 텐서 17 / 32 · 숫자 50,050 / 121,090개", 22, GREEN, 800)
+    f.save("freeze-2-success")
 
 if __name__ == "__main__":
     fig1()
@@ -404,3 +416,4 @@ if __name__ == "__main__":
     fig3()
     fig4()
     fig5()
+    fig6()
