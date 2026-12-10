@@ -1,8 +1,13 @@
-# 과제 - mini GPT LLM 구현
+# mini GPT — 다음 토큰 예측 모델부터 영화 리뷰 분류까지
 
-PyTorch 기본 모듈로 작은 GPT 계열 언어 모델을 구현하며 대규모 언어 모델(LLM)의 기본 개념과 동작 원리를 이해하는 교육용 과제입니다.
+PyTorch의 기본 모듈만으로 작은 GPT 계열 LLM을 8일 동안 밑바닥부터 구현한 프로젝트입니다. 크래프톤 정글 Week 15 과제(원본: [krafton-jungle/gpt-lab-v2](https://github.com/krafton-jungle/gpt-lab-v2))를 3명이 한 팀으로 진행했습니다. 과제 원본 안내(실행 방법, 규모별 설정, 완료 기준)는 [README_original.md](README_original.md)에 있습니다.
 
-목표는 자연스러운 문장 생성이나 분류 정확도 경쟁이 아닙니다. 다음 흐름을 코드와 실험으로 연결하고, 각 구성 요소가 왜 필요한지 설명하는 것이 목표입니다.
+프로젝트는 두 단계로 이루어집니다.
+
+1. **베이스 모델 만들기.** 글자를 BPE 토큰으로 나누고, 앞의 토큰들을 보고 **다음 토큰 하나를 맞히는** GPT 모델을 직접 구현해 NSMC 영화 리뷰 텍스트로 사전 학습합니다. 학습한 모델은 문장을 한 토큰씩 이어서 생성합니다.
+2. **파인튜닝으로 영화 리뷰 분류하기.** 사전 학습한 베이스 모델의 마지막 출력층(`out_head`)을 2칸짜리 분류 층으로 바꾸고 일부 층만 다시 학습해, 영화 리뷰를 **긍정/부정**으로 분류합니다.
+
+목표는 자연스러운 문장 생성이나 높은 정확도가 아니라, 토큰이 모델을 지나 loss와 예측이 되기까지의 전 과정을 코드와 실험으로 이해하는 것입니다.
 
 ```text
 text -> BPE token -> next-token Dataset -> embedding
@@ -10,108 +15,219 @@ text -> BPE token -> next-token Dataset -> embedding
      -> out_head 교체 -> 마지막 non-pad 위치 -> 감성 분류
 ```
 
-세부 과제 안내는 함께 배포된 과제 문서 「과제 - GPT LLM 구현」을 먼저 읽으세요.
+## 목차
 
-## 빠른 시작
+1. [전체 개념 흐름](#전체-개념-흐름)
+2. [Day별 구현](#day별-구현)
+3. [함수 연결 다이어그램](#함수-연결-다이어그램)
+4. [어텐션: 왜 나왔고, 무엇을 얻고, 무엇을 내줬나 (개인 학습)](#어텐션-왜-나왔고-무엇을-얻고-무엇을-내줬나-개인-학습)
+5. [직접 막혔던 것: 모델 얼리기 (freeze)](#직접-막혔던-것-모델-얼리기-freeze)
+6. [팀 협업 방식](#팀-협업-방식)
+7. [팀 회고](#팀-회고)
 
-```bash
-conda create -n gpt-lab python=3.12 -y
-conda activate gpt-lab
-pip install -r requirements.txt
-python download_data.py
+---
 
-python tools/selfcheck.py --day 1
-```
+## 전체 개념 흐름
 
-Day 1은 코드 없이 LLM과 GPT의 기본 개념을 공부하는 날입니다. TODO 구현은 Day 2의 BPE부터 시작합니다. 처음에는 전체 테스트가 실패하는 것이 정상입니다. 현재 Day의 TODO를 직접 구현하고 해당 테스트부터 통과시키세요.
+한 문장("이 영화 정말 재밌")이 모델을 지나며 다음 토큰이 되고, 같은 모델이 영화 리뷰 분류기로 바뀌는 과정입니다.
 
-모든 명령은 프로젝트 루트(`README.md`가 있는 폴더)에서 실행합니다.
+![베이스 모델 1~3단계](images/diagram-concept-1.png)
 
-### Mac
+![베이스 모델 4~6단계](images/diagram-concept-2.png)
 
-1. [Miniconda](https://docs.conda.io/en/latest/miniconda.html)를 설치합니다. Apple Silicon은 `arm64`, Intel Mac은 `x86_64` 설치 파일을 선택합니다.
-2. 터미널을 새로 열고 위 "빠른 시작" 명령을 순서대로 실행합니다.
+![파인튜닝 1~3단계](images/diagram-concept-3.png)
 
-### Windows
+![파인튜닝 4~5단계](images/diagram-concept-4.png)
 
-1. [Miniconda](https://docs.conda.io/en/latest/miniconda.html) Windows 설치 파일을 설치합니다.
-2. 시작 메뉴에서 **Anaconda Prompt (miniconda3)** 를 열고 프로젝트 폴더로 이동합니다.
-   ```bat
-   cd C:\path\to\gpt-lab-v2
-   ```
-3. 위 "빠른 시작" 명령을 순서대로 실행합니다. PowerShell에서 `conda activate`가 동작하지 않으면 `conda init powershell` 실행 후 터미널을 다시 엽니다.
+## Day별 구현
 
-### Colab
-
-모델 학습에는 GPU 런타임을 권장합니다. `gpt-lab.ipynb`를 Colab에서 열고 **런타임 -> 런타임 유형 변경**에서 GPU를 선택한 뒤 맨 위 환경설정 셀을 실행하면 저장소 URL과 GitHub token을 묻습니다. 저장소 URL은 `https://github.com/USERNAME/gpt-lab-v2`처럼 입력하고, 공개 저장소라면 token 입력란에서 Enter를 누릅니다.
-
-### 데이터
-
-`python download_data.py`가 NSMC 원본을 내려받아 다음 파일을 `data/`에 만듭니다. 노트북은 파일이 없으면 자동으로 실행합니다. 생성된 데이터와 checkpoint는 `.gitignore`에 포함되어 있으므로 commit하지 않습니다.
-
-| 파일 | 용도 |
-| --- | --- |
-| `data/nsmc_lm_train.txt`, `data/nsmc_lm_val.txt` | next-token 사전 학습 텍스트 |
-| `data/nsmc_sentiment_{train,val,test}.jsonl` | 감성 분류 데이터 |
-| `data/nsmc_bpe_vocab_smoke.json`, `data/nsmc_bpe_vocab_light.json` | 제공 BPE vocabulary |
-
-## 직접 구현하는 범위
-
-| Day | 파일 | 구현 대상 |
-| ---: | --- | --- |
-| 2 | `src/bpe.py` | `get_pair_counts`, `merge_pair`, `BPETokenizer.train`의 병합 루프 |
-| 3 | `src/dataset.py` | `GPTDatasetV1.__init__`의 슬라이딩 윈도 루프 |
-| 4 | `src/attention_practice.py` | `scaled_dot_product_attention` (Day 5에서 재사용) |
-| 5 | `src/attention.py` | `MultiHeadAttention.forward` |
-| 6 | `src/model.py` | `LayerNorm.forward`, `FeedForward.__init__`의 `self.layers`, `TransformerBlock.forward` |
-| 7 | `src/model.py` | `GPTModel.forward`, `generate_text_simple` |
-| 7 | `src/train.py` | `calc_loss_batch` |
-| 8 | `src/finetune.py` | `prepare_for_classification`, `last_token_logits` |
-
-이름과 구조는 교재 코드(`GPTDatasetV1`, `MultiHeadAttention`, `GPTModel`, `train_model_simple`, `train_classifier_simple` 등)를 따릅니다. BPE의 특수 token·encode·decode·save·load, `create_dataloader_v1`, 각 모듈의 생성자, GELU, `train_model_simple`·평가·checkpoint·sampling(`src/train.py`), 감성 데이터셋과 `train_classifier_simple`(`src/finetune.py`), 실행 규모별 설정(`src/configs.py`)은 제공됩니다. 제공 코드를 다시 작성할 필요는 없지만 핵심 함수가 어디서 호출되는지는 읽어야 합니다.
-
-TODO의 docstring에는 입력·출력 shape, 지켜야 할 조건, 자주 하는 실수가 있습니다. 그것만으로 막히면 `HINTS.md`의 힌트를 1단계부터 하나씩 여세요. 몇 단계 힌트를 사용했는지 `REPORT.md`의 "참고와 AI 사용"에 기록합니다.
-
-## Day별 진행
-
-Day는 학습 순서를 구분하는 이름입니다. 현재 Day의 테스트와 개념 질문을 확인했다면 날짜를 기다리지 말고 다음 Day로 진행하세요.
-
-각 Day의 TODO를 작성하기 전에 교재 『밑바닥부터 만들면서 배우는 LLM』의 해당 범위를 먼저 읽습니다. 읽을 범위와 교재와 다른 점은 과제 문서의 각 Day 절에 있습니다.
-
-| Day | 주제 | 먼저 읽을 교재 | 확인 명령 |
+| Day | 주제 | 구현한 것 | 파일 |
 | ---: | --- | --- | --- |
-| 1 | LLM과 GPT 기본 개념 (코드 없음) | 1장 전체(1.1~1.8) | `python tools/selfcheck.py --day 1` |
-| 2 | byte-level BPE | 2.1~2.5 | `python tools/selfcheck.py --day 2` |
-| 3 | Next-token Dataset과 Embedding | 2.6~2.8 | `python tools/selfcheck.py --day 3` |
-| 4 | Single-head Attention | 3.1~3.4, 3.5.1 | `python tools/selfcheck.py --day 4` |
-| 5 | Causal Multi-Head Attention | 3.5.2~3.5.3, 3.6 | `python tools/selfcheck.py --day 5` |
-| 6 | LayerNorm, FeedForward, TransformerBlock | 4.1~4.5 | `python tools/selfcheck.py --day 6` |
-| 7 | GPTModel, loss, greedy generation, Smoke 실행 | 4.6~4.7, 5.1.1~5.1.3, 5.2, 5.4 | `python tools/selfcheck.py --day 7 --trace` |
-| 8 | 감성 분류 head, Light 실행, 여건에 따른 Basic 확장 | 6.1~6.3, 6.5~6.7 | `python tools/selfcheck.py --day 8` |
+| 1 | LLM·GPT 큰 그림 | 코드 없음. 교재 1장을 읽고 "다음 토큰 예측"이 LLM의 핵심이라는 개념 정리 | `study/` |
+| 2 | byte-level BPE | `get_pair_counts`, `merge_pair`, `BPETokenizer.train`의 병합 루프 | `src/bpe.py` |
+| 3 | Next-token Dataset | `GPTDatasetV1.__init__`의 슬라이딩 윈도 루프 | `src/dataset.py` |
+| 4 | Single-head Attention | `scaled_dot_product_attention` | `src/attention_practice.py` |
+| 5 | Causal Multi-Head Attention | `MultiHeadAttention.forward` | `src/attention.py` |
+| 6 | Transformer 블록 | `LayerNorm.forward`, `FeedForward`의 `self.layers`, `TransformerBlock.forward` | `src/model.py` |
+| 7 | GPT 모델·학습·생성 | `GPTModel.forward`, `generate_text_simple`, `calc_loss_batch` | `src/model.py`, `src/train.py` |
+| 8 | 분류 파인튜닝 | `prepare_for_classification`, `last_token_logits` | `src/finetune.py` |
 
-Day 1의 교재 1장 읽기 안내와 참고 자료(영상, 인터랙티브 시각화, 한국어 자료)는 과제 문서 7.1절에 있습니다. 모든 Day를 마치면 `python tools/selfcheck.py --all`로 전체 테스트를 확인하고 `REPORT.md`를 완성합니다.
+토크나이저의 특수 토큰·encode·decode, `create_dataloader_v1`, 각 모듈의 생성자, 학습 루프(`train_model_simple`), 감성 데이터셋과 `train_classifier_simple`은 과제에서 제공되었습니다. 위 표는 직접 채운 부분입니다. 구현 중 AI를 어떻게 썼는지는 [REPORT.md](REPORT.md)의 "참고와 AI 사용"에 기록했습니다.
 
-실행 규모는 Unit -> Smoke -> Light -> Basic 순서로 넓힙니다. 설정은 `src/configs.py`에 있으며, tokenizer와 모델의 vocabulary 크기가 같은지 `assert_vocab_match`로 확인합니다.
+### Day 1. LLM과 GPT의 큰 그림
+코드 없이 교재 1장을 읽었습니다. GPT는 "지금까지의 글을 보고 다음 조각 하나를 맞히고, 맞힌 조각을 입력에 붙여 다시 맞히는 일을 반복하는 모델"이라는 한 줄을 기준으로 이후 모든 Day를 연결했습니다.
 
-| 규모 | 데이터·설정 | 진행 기준 |
-| --- | --- | --- |
-| Smoke | 5천 자, vocab 300, context 32 | 반드시 실행 |
-| Light | 10만 자, vocab 1000, context 64 | Smoke 통과 후 이어서 실행 |
-| Basic | 사전 학습 텍스트 전체(약 140만 자), vocab 3000, context 128 | 여건이 허락하는 범위까지 실행 |
+### Day 2. BPE 토크나이저
+글을 UTF-8 바이트(0~255)로 쪼갠 뒤, 가장 자주 붙어 나오는 인접 쌍을 새 토큰으로 합치는 일을 vocab 크기가 찰 때까지 반복합니다.
+- `get_pair_counts`: `zip(ids, ids[1:])`로 인접 쌍의 빈도를 셉니다.
+- `merge_pair`: 왼쪽부터 훑으며 쌍을 새 ID 하나로 바꿉니다. `[5, 5, 5]`에서 `(5, 5)`를 합치면 `[99, 5]`가 되도록 겹쳐서 치환하지 않습니다.
+- `train`: 빈도가 같으면 ID가 작은 쌍을 고르는 규칙(`key=(count, -a, -b)`)을 지켜야 제공된 vocabulary 파일과 결과가 같습니다.
 
-## AI 활용
+### Day 3. Next-token Dataset
+GPT의 정답(target)은 입력(input)을 한 칸 뒤로 민 것입니다. 슬라이딩 윈도로 `(input, target)` 쌍을 만듭니다.
+- 시작 위치는 `0, stride, 2*stride, ...`이고, target에 한 칸이 더 필요하므로 `i + 1 + max_length`가 토큰 수를 넘으면 멈춥니다.
 
-AI는 개념 이해, PyTorch API 확인, 자신이 작성한 코드의 오류 메시지 해석에 사용할 수 있습니다. TODO 함수 전체 구현이나 테스트 정답 코드를 생성해 붙여 넣는 용도로 사용하지 않습니다. 받은 설명은 작은 tensor, 테스트, PyTorch 공식 동작 중 하나로 직접 검증하고 `REPORT.md`에 기록합니다.
+### Day 4. Scaled Dot-Product Attention
+head 하나에서 attention 계산 자체를 연습합니다. `Q·Kᵀ` → mask(미래 칸을 `-inf`) → `sqrt(D)`로 나눔 → softmax → `V`의 가중합 순서입니다. 마지막 두 축(T, D)만 쓰도록 만들어서 Day 5에서 head 축이 붙어도 같은 함수를 그대로 씁니다.
 
-## 완료 기준
+### Day 5. Causal Multi-Head Attention
+`W_query/W_key/W_value`로 만든 Q, K, V를 `(B, T, d_out)` → `(B, H, T, D)`로 head별로 나누고, Day 4 함수를 한 번 호출해 모든 head를 동시에 계산한 뒤, `transpose → contiguous → view`로 다시 합쳐 `out_proj`를 통과시킵니다. 미래 토큰을 바꿔도 과거 출력이 변하지 않음을 실험으로 확인했습니다.
 
-```bash
-python tools/selfcheck.py --all
+### Day 6. LayerNorm · FeedForward · TransformerBlock
+- `LayerNorm`: 마지막 차원의 평균과 분산(`unbiased=False`)으로 정규화하고 `scale`, `shift`를 적용합니다.
+- `FeedForward`: `Linear(C → 4C) → GELU → Linear(4C → C)`.
+- `TransformerBlock`: pre-LN 구조입니다. `norm1 → attention → dropout → + shortcut`, `norm2 → FeedForward → dropout → + shortcut`.
+
+### Day 7. GPTModel · loss · 생성
+- `GPTModel.forward`: `tok_emb + pos_emb → dropout → TransformerBlock × N → final_norm → out_head`로 `(B, T, vocab)` logits를 만듭니다. 위치 인덱스는 입력과 같은 device에 만들어야 합니다(mps에서 직접 오류를 재현해 확인).
+- `calc_loss_batch`: logits `(B, T, V)`와 target `(B, T)`를 펴서 cross entropy를 계산합니다.
+- `generate_text_simple`: 마지막 위치 logits에서 가장 높은 토큰을 골라 이어 붙이는 greedy 생성입니다.
+- Smoke → Light → Basic 순서로 규모를 키워 사전 학습했습니다.
+
+### Day 8. 감성 분류 파인튜닝
+- `prepare_for_classification`: 모든 파라미터를 동결하고 `out_head`를 `Linear(emb_dim → 2)`로 교체한 뒤, 마지막 TransformerBlock과 `final_norm`만 다시 학습 가능하게 합니다.
+- `last_token_logits`: 문장 오른쪽에 `<pad>`가 붙어 있으므로 교재의 `[:, -1, :]`가 아니라 **샘플마다 마지막 non-pad 위치**의 logits를 읽습니다. causal 모델에서 문장 전체를 본 위치는 마지막 유효 토큰뿐이기 때문입니다.
+
+---
+
+## 함수 연결 다이어그램
+
+굵은 색 테두리가 직접 구현한 함수, 점선 테두리가 과제에서 제공된 함수입니다. 화살표는 "이 함수가 저 함수에 쓰인다 / 이 출력이 저 입력으로 들어간다"는 뜻입니다.
+
+### Day 2~8 함수가 이어지는 전체 흐름
+
+![Day 2~8 함수 연결도](images/diagram-overview.png)
+
+### 토큰이 모델을 지나는 동안 tensor 모양의 변화
+
+![tensor shape 흐름](images/diagram-shapes.png)
+
+### TransformerBlock 한 층의 안쪽
+
+![TransformerBlock 한 층](images/transformer-block.png)
+
+pre-LN 구조로, 정규화를 먼저 하고 계산 결과를 입력에 더합니다(shortcut). 토큰끼리 정보를 주고받는 곳은 Attention뿐이고, FeedForward는 토큰마다 따로 계산합니다.
+
+---
+
+## 어텐션: 왜 나왔고, 무엇을 얻고, 무엇을 내줬나 (개인 학습)
+
+이번 주에 직접 구현한 `MultiHeadAttention`을 기준으로, 어텐션이 등장한 이유와 문맥을 읽는 방법, 그 대가를 정리했습니다.
+
+```text
+RNN의 한계  ->  어텐션이 해결  ->  어텐션의 비용
 ```
 
-- 직접 구현 대상 TODO 완성과 전체 테스트 통과
-- Smoke 실행 후 Light, 가능한 범위의 Basic 실행과 결과 기록
-- BPE, embedding, causal self-attention, TransformerBlock, next-token loss, autoregressive generation, classification의 역할을 코드 없이 설명
-- `REPORT.md`와 AI·참고 기록 작성
+### 1. RNN의 한계를 어텐션이 어떻게 풀었나
 
-자연스러운 생성 결과, 높은 분류 정확도, 하이퍼파라미터 탐색 결과는 완료 기준이 아닙니다.
+RNN은 단어를 앞에서부터 하나씩 읽으며, 지금까지 읽은 내용을 **고정 크기 벡터 하나(hidden state)** 에 덮어써 다음 칸으로 넘깁니다. 여기서 한계가 두 가지 생깁니다.
+
+| RNN의 한계 | 원인 | 어텐션의 해결 |
+| --- | --- | --- |
+| 먼 정보가 흐려진다 | 100칸 앞의 단어는 100번의 변환을 거쳐야 지금 위치에 도착한다 | 모든 위치를 **직접** 본다. 거리가 얼마든 한 번에 닿는다 (경로 길이 O(n) → O(1)) |
+| 병렬 계산이 안 된다 | t번째를 계산하려면 t−1번째 결과가 있어야 한다 | 모든 위치의 점수를 **행렬곱 한 번**에 계산해 GPU를 한꺼번에 쓴다 |
+
+어텐션은 2014년에 RNN 번역 모델에 덧붙이는 부품으로 처음 나왔습니다. 2017년 「Attention Is All You Need」는 RNN을 빼고 어텐션만으로 모델을 만들었고, 이 프로젝트의 GPT는 그 구조의 디코더 부분입니다.
+
+![RNN과 어텐션이 먼 토큰의 정보를 얻는 길](images/attention-1-rnn-vs-attention.png)
+
+### 2. 어텐션은 문맥을 어떻게 읽나
+
+각 토큰은 벡터 세 개를 만듭니다.
+
+- **Q(query)**: 내가 찾는 정보
+- **K(key)**: 내가 가진 정보의 표지
+- **V(value)**: 실제로 건네줄 내용
+
+![어텐션 계산 4단계](images/attention-2-steps.png)
+
+| 단계 | 하는 일 | 이유 |
+| ---: | --- | --- |
+| 1 | 내 Q와 모든 토큰의 K를 내적해 점수를 낸다 | 관련 있는 토큰일수록 점수가 커진다 |
+| 2 | `sqrt(D)`로 나눈다 | 차원이 크면 점수가 커져 softmax가 한 칸에 몰리는 것을 막는다 |
+| 3 | 미래 칸을 `-inf`로 가린다 (causal mask) | 다음 토큰을 맞혀야 하는데 정답을 미리 보면 안 된다 |
+| 4 | softmax로 비율을 만든다 | 점수 `[1, 2, 3]` → 비율 `[0.09, 0.24, 0.67]`, 합은 1 |
+| 5 | 그 비율로 V를 섞는다 | 문맥이 반영된 새 벡터가 된다 |
+
+이 계산을 head 여러 개(Basic 설정은 6개)가 나눠서 동시에 하므로, 각 head가 서로 다른 관계를 볼 수 있습니다.
+
+직접 확인한 것:
+- **미래 토큰을 바꿔도 과거 위치의 출력은 그대로**였습니다 (Day 5). causal mask가 제대로 작동한다는 뜻입니다.
+- 블록 안에서 **위치끼리 정보를 섞는 곳은 어텐션뿐**입니다. FeedForward는 위치마다 따로 계산하므로, 위치 0만 바꾸면 FeedForward 출력의 나머지 위치는 변하지 않습니다 (Day 6).
+
+### 3. 어텐션의 대가
+
+모든 위치를 직접 보는 대가가 있습니다. 직접 만든 모델에서도 그대로 보입니다.
+
+- **길이에 따라 비용이 빠르게 늘어난다.** 모든 위치를 서로 비교하므로 길이가 10배가 되면 점수 계산은 100배(n²)가 됩니다. Basic 설정(128토큰, head 6개)이면 층 하나에 점수 칸이 6 × 128 × 128 = 98,304개입니다.
+- **정해진 길이보다 앞은 볼 수 없다.** 위치 임베딩 `pos_emb`가 `context_length`(Basic은 128) 크기의 표라서, `generate_text_simple`은 `idx[:, -context_size:]`로 뒤쪽 128토큰만 잘라 넣습니다. 그보다 앞의 토큰은 어텐션이 아예 보지 못합니다.
+- **생성할 때 같은 계산을 반복한다.** `generate_text_simple`은 토큰 하나를 만들 때마다 앞 문장 전체를 다시 계산합니다. 100개를 생성하면 1 + 2 + … + 100 = 5,050개 위치를 계산하지만, 새로 필요한 것은 100개뿐입니다. 실제 LLM은 과거 토큰의 K, V를 저장해 두고 재사용(KV cache)해서 계산을 아끼는 대신, 긴 문맥일수록 메모리를 많이 씁니다.
+
+**한 줄 요약:** 어텐션은 "모든 과거를 직접 본다"로 RNN의 두 한계를 풀었고, 그 대가로 길이에 따라 비용이 빠르게 늘어납니다.
+
+참고: [Bahdanau et al., 2014](https://arxiv.org/abs/1409.0473) · [Attention Is All You Need](https://arxiv.org/abs/1706.03762)
+
+---
+
+## 직접 막혔던 것: 모델 얼리기 (freeze)
+
+Day 8에서 사전 학습한 모델을 분류기로 바꾸려면, 대부분의 가중치는 **얼리고**(학습 중에 바뀌지 않게) 마지막 블록과 새 출력층만 학습시켜야 했습니다. 여기서 막혔습니다.
+
+![freeze가 안 됐을 때](images/freeze-1-fail.png)
+
+1. **처음 시도.** 모델 전체를 한 번에 얼리면 된다고 생각하고 `model.requires_grad = False`를 썼습니다. 오류 없이 실행됐습니다.
+2. **찍어 보기.** 정말 얼었는지 학습 가능한 텐서 수를 찍어 보니 `31 / 31` 그대로였습니다. 하나도 안 얼었습니다.
+3. **알게 된 것.** AI에게 물어보며 확인해 보니, 문법을 몰랐던 것도 있지만 이해 자체가 틀려 있었습니다. `requires_grad`는 **모델이 아니라 모델 안의 텐서(parameter)마다** 붙어 있는 스위치입니다. 모델에 같은 이름을 대입하면 모델에 쓰이지 않는 속성이 하나 새로 생길 뿐이라 오류도 나지 않습니다.
+
+![freeze가 됐을 때](images/freeze-2-success.png)
+
+4. **해결.** 텐서마다 하나씩 끄거나(`for p in model.parameters(): p.requires_grad = False`), 끝에 `_`가 붙은 메서드로 한 번에 끄는 방법(`model.requires_grad_(False)`)도 있었습니다. 둘 다 찍어 보니 `0 / 31`이었습니다.
+
+최종 `prepare_for_classification`은 전부 끈 뒤 마지막 TransformerBlock, `final_norm`, 새 `out_head`만 다시 켭니다. Smoke 모델 기준으로 학습 가능한 텐서는 17 / 32개, 숫자로는 50,050 / 121,090개입니다.
+
+---
+
+## 팀 협업 방식
+
+3명(`jiho`, `kunho`, `sohee`)이 8일 동안 같은 리듬으로 진행했습니다.
+
+### 하루의 흐름
+
+1. **교재 먼저 읽기.** 그날의 TODO를 쓰기 전에 해당 범위의 교재 『밑바닥부터 만들면서 배우는 LLM』를 먼저 읽고, 과제 문서의 Day 절에서 교재와 다른 점을 확인했습니다.
+2. **각자 구현.** 각자 자기 브랜치(`jiho`, `kunho`, `sohee`)에서 그날의 TODO 함수를 직접 구현했습니다. 막히면 작은 tensor로 shape를 찍어 보고, 그래도 막히면 `HINTS.md`를 1단계부터 열었습니다.
+3. **`selfcheck`로 확인.** `python tools/selfcheck.py --day N`으로 그날 범위의 테스트를 통과시켰습니다. 테스트가 실패하면 오류 메시지를 읽고 원인을 [REPORT.md](REPORT.md) 오류 표에 남겼습니다.
+4. **저녁 코어 타임.** 저녁에 모여 그날 공부한 개념을 서로 공유하고, 팀원별 진행도를 확인했습니다.
+5. **PR로 서로의 코드 읽기.** 각자 Day별 PR을 올리고, 서로의 구현을 읽으며 같은 함수를 어떻게 다르게 풀었는지 비교했습니다.
+6. **통합 PR.** 세 사람의 구현 중 좋은 부분을 모아 `codex/dayN-*-team` 브랜치로 통합 PR을 만들어 `main`에 합쳤습니다.
+7. **퀴즈 게임으로 점검.** 매일 저녁 코어 타임에 직접 만든 LLM GPT 퀴즈 게임을 함께 하며 그날 개념을 얼마나 이해했는지 확인했습니다. 자세한 내용은 [팀 회고](#팀-회고)에 있습니다.
+
+### Day별 PR
+
+각자 올린 Day별 PR은 서로 읽은 뒤 닫고, 통합 PR만 `main`에 병합했습니다.
+
+| Day | 통합 PR | 병합된 구현 |
+| ---: | --- | --- |
+| 2 | [#40](https://github.com/picky232/Week15-GPT/pull/40) | BPE 빈도 집계·쌍 치환·학습 루프 |
+| 3 | [#44](https://github.com/picky232/Week15-GPT/pull/44) | GPTDatasetV1 슬라이딩 윈도 |
+| 4 | [#49](https://github.com/picky232/Week15-GPT/pull/49) | scaled dot-product attention |
+| 5·6 | [#56](https://github.com/picky232/Week15-GPT/pull/56) | MultiHeadAttention, LayerNorm, FeedForward, TransformerBlock |
+| 7·8 | [#60](https://github.com/picky232/Week15-GPT/pull/60) | GPTModel, 생성, loss, 감성 분류 |
+
+---
+
+## 팀 회고
+
+### 퀴즈 게임으로 매일 저녁 학습을 확인했습니다
+
+우리 팀의 가장 큰 특징은 **LLM GPT 퀴즈 게임**을 직접 만들어서, 매일 저녁 코어 타임마다 팀원과 함께 해 본 것입니다. 코드가 테스트를 통과했다고 해서 개념을 이해했다는 보장은 없습니다. 그래서 그날 구현한 개념을 질문으로 바꾸고, 게임으로 풀면서 "오늘 배운 것을 정말 설명할 수 있는가"를 확인했습니다.
+
+- 매일 저녁 코어 타임에 팀원이 함께 퀴즈 게임을 했습니다.
+- 그날 구현한 Day의 개념을 다룬 문제로 학습 정도를 확인했습니다.
+
+### 이해한 개념
+
+### 어려웠던 점
+
+### 남은 질문
+
+### 다음에 다시 한다면
