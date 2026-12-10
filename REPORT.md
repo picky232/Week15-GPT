@@ -58,16 +58,27 @@ text
 
 | 규모 | vocab | context | parameter 수 | step | 실행 범위 | train loss 변화 | validation loss 변화 |
 |---|---:|---:|---:|---:|---|---|---|
-| Smoke | 300 | 32 | 140,160 | 67 | 1 epoch | 5.750 -> 4.556 | 5.802 -> 4.434 |
-| Light | 1000 | 64 | 660,224 | 160 | 5 epoch | 7.094 -> 5.458 | 7.063 -> 5.633 |
-| Basic | 3000 | 128 |  | | | | |
+| Smoke | 300 | 32 | 140,160 | 67 | 1 epoch 완료 | 5.750 -> 4.556 | 5.802 -> 4.434 |
+| Light | 1000 | 64 | 660,224 | 800 | 5 epoch 완료 | 7.094 -> 5.458 | 7.063 -> 5.633 |
+| Basic | 3000 | 128 | 2,954,112 | 784 | 2 epoch 완료 | 8.161 -> 6.741 | 8.162 -> 6.806 |
 
-- 실행 환경 (로컬 CPU / Colab GPU 등):로컬 CPU
+step은 steps/epoch × epoch로 계산했다(Smoke 67×1, Light 160×5, Basic 392×2). 평가는 eval_freq마다 해서 Basic loss는 마지막 평가인 step 600 기준이다.
+
+- 실행 환경 (로컬 CPU / Colab GPU 등): 로컬 Mac(Apple Silicon). 모델 학습은 mps(Apple GPU)로 돌았고, BPE 학습과 encode는 순수 Python이라 CPU로 돌았다. Basic은 BPE 학습 665초, encode 333초가 걸려서 전체 17분 중 대부분이 이 준비 시간이었다.
 - loss curve: (이미지 첨부)
 ![alt text](image.png)
-- 완료한 가장 큰 규모의 생성 예시 (prompt, 생성 방식, 결과):
-- 감성 분류 실행 조건 (backbone, 데이터 수, max_length, epoch):
+- 완료한 가장 큰 규모의 생성 예시 (prompt, 생성 방식, 결과): Basic, "이 영화는", greedy.
+  - 1 epoch 후: `이 영화는가고가고.가고한이나이 이가고이해가고이해...`
+  - 2 epoch 후: `이 영화는 영화! 아야.. 이러지. 정말.. 정말 잘 보고...너무너무너무너무...`
+
+  Light는 5 epoch 후에도 `이 영화는건가 있는 ㅇ� 정말 개도 아쉬이 없는거지...`처럼 깨진 글자가 섞였는데, Basic은 깨진 글자 없이 "정말 잘 보고" 같은 리뷰 말투가 나왔다. "너무너무..." 반복은 greedy가 매번 1등 token만 골라서 같은 token에 갇힌 것 같다. loss는 출발점이 ln V라 vocab이 큰 Basic이 숫자는 더 크지만, 출발점에서 내려간 양은 Smoke 1.15, Light 1.45, Basic 1.27로 비슷했다. Basic은 step 400→600에서도 loss가 계속 내려가고 있어서 2 epoch로는 덜 학습된 상태로 보인다.
+- 감성 분류 실행 조건 (backbone, 데이터 수, max_length, epoch): Smoke backbone은 리뷰 train 2,000 / val 500개, max_length 32, 2 epoch. Light backbone은 train 4,000 / val 800개, max_length 64, 3 epoch. 둘 다 batch 16, lr 5e-4. 학습 parameter는 Smoke 50,050 / 121,090, Light 198,402 / 532,482 (마지막 블록, final_norm, 새 head만 학습).
 - 감성 분류 loss, 관찰 정확도, 예측 예시:
+  - Smoke: val loss 0.732 -> 0.699, val 정확도 49.69% -> 49.69%. ln 2 = 0.693 근처에 머물러서 거의 찍는 수준이었다.
+  - Light: val loss 0.812 -> 0.690, val 정확도 56.56% -> 56.88% -> 59.69%. train 정확도는 77.50%까지 올라서 val과 차이가 벌어지기 시작했다.
+  - 정확도는 eval_iter=5라 일부 batch(val 최대 320개)로만 잰 값이다.
+  - Light 예측: "블랙 코미디가 싫어요." 정답 부정 / 예측 부정, "이제서야 보게된 대 명작 연출미가 정말 훌륭하다!!!" 정답 긍정 / 예측 긍정, "개재미없다. 감독의 연출력의 한계" 정답 부정 / 예측 긍정(틀림).
+  - 같은 문장에 pad를 2개, 8개 붙였을 때 last_token_logits 결과는 같았고 교재의 [:, -1, :]는 달랐다.
 
 ---
 
